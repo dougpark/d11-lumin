@@ -94,7 +94,7 @@ bookmarks.post('/', async (c) => {
         return c.json({ error: 'slug must be 1-64 lowercase alphanumeric/dash/underscore characters' }, 400)
     }
 
-    const available = await isSlugAvailable(c.env.DB, user.id, body.slug)
+    const available = await isSlugAvailable(c.env.DB, body.slug)
     if (!available) return c.json({ error: 'slug already taken' }, 409)
 
     // Validate URL
@@ -176,13 +176,13 @@ bookmarks.post('/import', async (c) => {
     if (!Array.isArray(body?.bookmarks)) return c.json({ error: 'bookmarks array required' }, 400)
     if (body.bookmarks.length > 100) return c.json({ error: 'max 100 bookmarks per call — batch on the client' }, 400)
 
-    const { results: existing } = await c.env.DB
-        .prepare('SELECT url, slug FROM bookmarks WHERE user_id = ?')
-        .bind(user.id)
-        .all<{ url: string; slug: string }>()
+    const [userUrlRes, allSlugRes] = await c.env.DB.batch([
+        c.env.DB.prepare('SELECT url FROM bookmarks WHERE user_id = ?').bind(user.id),
+        c.env.DB.prepare('SELECT slug FROM bookmarks'),
+    ])
 
-    const existingUrls = new Set(existing.map(r => r.url))
-    const existingSlugs = new Set(existing.map(r => r.slug))
+    const existingUrls = new Set((userUrlRes.results as { url: string }[]).map(r => r.url))
+    const existingSlugs = new Set((allSlugRes.results as { slug: string }[]).map(r => r.slug))
 
     const stmts: D1PreparedStatement[] = []
     let skipped = 0
@@ -426,7 +426,7 @@ bookmarks.patch('/:id', async (c) => {
         const existing = await getBookmark(c.env.DB, id, user.id)
         if (!existing) return c.json({ error: 'Not Found' }, 404)
         if (body.slug !== existing.slug) {
-            const available = await isSlugAvailable(c.env.DB, user.id, body.slug)
+            const available = await isSlugAvailable(c.env.DB, body.slug)
             if (!available) return c.json({ error: 'slug already taken' }, 409)
         }
     }
@@ -550,11 +550,10 @@ bookmarks.post('/tags/rename', async (c) => {
 
 // ─── GET /api/bookmarks/check-slug?q=:slug ───────────────────────────────────
 bookmarks.get('/check-slug/availability', async (c) => {
-    const user = c.get('user')
     const q = c.req.query('q')
     if (!q) return c.json({ error: 'q is required' }, 400)
 
-    const available = await isSlugAvailable(c.env.DB, user.id, q)
+    const available = await isSlugAvailable(c.env.DB, q)
     return c.json({ slug: q, available })
 })
 

@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,
   -- SHA-256 hex token used as the Bearer credential (store hashed, never plain)
   token_hash   TEXT    NOT NULL UNIQUE,
-  slug_prefix  TEXT    NOT NULL UNIQUE,   -- e.g. "stephen" → d11.me/l/stephen/git
+  slug_prefix  TEXT    NOT NULL UNIQUE,   -- e.g. "stephen" → d11.me/stephen/share/<tag>
   full_name    TEXT,
   email        TEXT    UNIQUE,
   phone        TEXT,
@@ -70,12 +70,12 @@ CREATE TABLE IF NOT EXISTS bookmarks (
   ai_synthesis            TEXT DEFAULT NULL,  -- AI-generated deep synthesis from full_text
   ai_synthesis_processed_at TEXT DEFAULT NULL, -- NULL = not yet processed
 
-  -- A slug must be unique per user (namespace approach)
-  UNIQUE (user_id, slug)
+  -- Slugs are globally unique across all bookmarks (GET /go/:slug)
+  UNIQUE (slug)
 );
 
--- Fast lookup for the redirect route GET /l/:prefix/:slug
-CREATE INDEX IF NOT EXISTS idx_bookmarks_slug                  ON bookmarks (slug);
+-- Fast lookup + global uniqueness for the redirect route GET /go/:slug
+CREATE UNIQUE INDEX IF NOT EXISTS idx_bookmarks_slug           ON bookmarks (slug);
 CREATE INDEX IF NOT EXISTS idx_bookmarks_user_id               ON bookmarks (user_id);
 CREATE INDEX IF NOT EXISTS idx_bookmarks_created_at            ON bookmarks (created_at);
 CREATE INDEX IF NOT EXISTS idx_bookmarks_is_public             ON bookmarks (is_public);

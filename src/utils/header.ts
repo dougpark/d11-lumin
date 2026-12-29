@@ -156,7 +156,7 @@ const SHARED_SCRIPT = `<script>
         var nameEl = document.getElementById('menu-name')
         if (nameEl) nameEl.textContent = displayName
         var prefixEl = document.getElementById('menu-prefix')
-        if (prefixEl) prefixEl.textContent = 'd11.me/l/' + (user.slug_prefix || '') + '/\u2026'
+        if (prefixEl) prefixEl.textContent = user.slug_prefix ? '@' + user.slug_prefix : ''
         var isAdmin = user.is_admin === 1
         if (window.LuminSuiteMenu && typeof window.LuminSuiteMenu.setAdminAccess === 'function') {
             window.LuminSuiteMenu.setAdminAccess(isAdmin)

@@ -47,8 +47,8 @@ binding = "IMAGES"
 # (Cloudflare API token scoped to Zone.Cache Purge — used for CDN admin's purge button)
 [vars]
 ENVIRONMENT = "production"
-# Model used for real-time bookmark enrichment (fast/cheap 1B model)
-AI_BOOKMARK_MODEL = "@cf/meta/llama-3.2-1b-instruct"
+# Model used for real-time bookmark enrichment
+AI_BOOKMARK_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 # Ollama remote server URL (accessed via Cloudflare tunnel)
 OLLAMA_URL = "https://ollama.d11.me/api/generate"
 # Public base URL the cdn-bucket is served from (R2 custom domain) — used to build copy-links and cache-purge requests

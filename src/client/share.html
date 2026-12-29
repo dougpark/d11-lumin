@@ -335,7 +335,7 @@
                 ? `<button onclick="toggleSrc(this)" class="text-[9px] font-mono text-amber-400 hover:text-amber-600 bg-amber-50 hover:bg-amber-100 px-1.5 py-0.5 rounded transition-colors" title="Show original description">src</button>`
                 : ''
 
-            const shortLink = `${location.origin}/l/${encodeURIComponent(handle)}/${encodeURIComponent(b.slug)}`
+            const shortLink = `${location.origin}/go/${encodeURIComponent(b.slug)}`
 
             return `
   <div class="group flex flex-col p-4 bg-white border border-g-border rounded-[12px] hover:border-g-blue transition-colors" data-id="${b.id}">

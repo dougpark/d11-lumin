@@ -247,13 +247,13 @@ v1.post('/posts', async (c) => {
     let slug: string
     if (typeof body.slug === 'string' && /^[a-z0-9_-]{1,64}$/.test(body.slug.trim())) {
         slug = body.slug.trim()
-        if (!(await isSlugAvailable(c.env.DB, user.id, slug)))
+        if (!(await isSlugAvailable(c.env.DB, slug)))
             return c.json({ error: 'slug already taken' }, 409)
     } else {
         slug = ''
         for (let attempt = 0; attempt < 5; attempt++) {
             const candidate = randomSlug()
-            if (await isSlugAvailable(c.env.DB, user.id, candidate)) { slug = candidate; break }
+            if (await isSlugAvailable(c.env.DB, candidate)) { slug = candidate; break }
         }
         if (!slug) return c.json({ error: 'Could not generate a unique slug — try again' }, 500)
     }
@@ -295,13 +295,13 @@ v1.post('/posts/batch', async (c) => {
     if (!Array.isArray(items) || items.length === 0) return c.json({ error: 'items must be a non-empty array' }, 400)
     if (items.length > 50) return c.json({ error: 'Batch too large — max 50 items' }, 400)
 
-    // Load existing URLs + slugs for this user (dedup + slug collision avoidance)
-    const { results: existing } = await c.env.DB
-        .prepare('SELECT url, slug FROM bookmarks WHERE user_id = ?')
-        .bind(user.id)
-        .all<{ url: string; slug: string }>()
-    const existingUrls = new Set(existing.map(r => r.url))
-    const existingSlugs = new Set(existing.map(r => r.slug))
+    // Load existing URLs for this user (dedup) + all slugs globally (collision avoidance)
+    const [userUrlRes, allSlugRes] = await c.env.DB.batch([
+        c.env.DB.prepare('SELECT url FROM bookmarks WHERE user_id = ?').bind(user.id),
+        c.env.DB.prepare('SELECT slug FROM bookmarks'),
+    ])
+    const existingUrls = new Set((userUrlRes.results as { url: string }[]).map(r => r.url))
+    const existingSlugs = new Set((allSlugRes.results as { slug: string }[]).map(r => r.slug))
 
     type ValidItem = { url: string; slug: string; title: string | null; short_description: string | null; favicon_url: string | null; is_public: number; tag_list: string; expires_at: string | null; ai_summary: string | null; ai_tags: string | null }
     const validItems: ValidItem[] = []
@@ -392,7 +392,7 @@ v1.patch('/posts/:id', async (c) => {
     if ('slug' in body && (typeof body.slug !== 'string' || !/^[a-z0-9_-]{1,64}$/.test(body.slug)))
         return c.json({ error: 'slug must be 1-64 lowercase alphanumeric/dash/underscore characters' }, 400)
     if ('slug' in body && typeof body.slug === 'string' && body.slug !== row.slug) {
-        if (!(await isSlugAvailable(c.env.DB, user.id, body.slug)))
+        if (!(await isSlugAvailable(c.env.DB, body.slug)))
             return c.json({ error: 'slug already taken' }, 409)
     }
 

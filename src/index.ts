@@ -189,20 +189,7 @@ app.use('*', async (c, next) => {
 // Auth (register / me)
 app.route('/api/auth', authRoutes)
 
-/**
- * GET /l/:prefix/:slug
- * Namespaced short-link redirect: d11.me/l/stephen/cowboys
- *
- * - Bots get an OG-preview HTML page.
- * - Humans get a 302 redirect.
- * - Private links return 404 to unauthenticated visitors.
- */
-app.get('/l/:prefix/:slug', async (c) => {
-  const { prefix, slug } = c.req.param()
-
-  const user = await getUserBySlugPrefix(c.env.DB, prefix)
-  if (!user) return c.notFound()
-
+async function handleShortLink(c: Context<{ Bindings: Env; Variables: Variables }>, slug: string, expectedUserId?: number) {
   // Resolve the requesting user from the auth cookie (if present) so we can
   // pass their id to getBookmarkBySlug — which filters private bookmarks at
   // the SQL level using (is_public = 1 OR user_id = ?).
@@ -216,7 +203,7 @@ app.get('/l/:prefix/:slug', async (c) => {
 
   const bookmark = await getBookmarkBySlug(c.env.DB, slug, requestingUserId)
   if (!bookmark) return c.notFound()
-  if (bookmark.user_id !== user.id) return c.notFound()
+  if (expectedUserId !== undefined && bookmark.user_id !== expectedUserId) return c.notFound()
 
   // Private bookmarks are only accessible to the owner (enforced above via
   // getBookmarkBySlug — bots should not get an OG preview for private links)
@@ -237,7 +224,7 @@ app.get('/l/:prefix/:slug', async (c) => {
 
   if (isBot) {
     const title = bookmark.title ?? bookmark.url
-    const description = bookmark.short_description ?? `Shared via d11.me/l/${prefix}/${slug}`
+    const description = bookmark.short_description ?? `Shared via d11.me/go/${slug}`
     return c.html(`<!DOCTYPE html>
 <html>
 <head>
@@ -245,7 +232,7 @@ app.get('/l/:prefix/:slug', async (c) => {
   <title>${escHtml(title)}</title>
   <meta property="og:title" content="${escHtml(title)}">
   <meta property="og:description" content="${escHtml(description)}">
-  <meta property="og:url" content="https://d11.me/l/${escHtml(prefix)}/${escHtml(slug)}">
+  <meta property="og:url" content="https://d11.me/go/${escHtml(slug)}">
   ${bookmark.favicon_url ? `<link rel="icon" href="${escHtml(bookmark.favicon_url)}">` : ''}
   <meta name="twitter:card" content="summary">
   <meta http-equiv="refresh" content="0;url=${escHtml(bookmark.url)}">
@@ -255,27 +242,35 @@ app.get('/l/:prefix/:slug', async (c) => {
   }
 
   return c.redirect(bookmark.url, 302)
+}
+
+/**
+ * GET /go/:slug
+ * Primary short-link redirect: d11.me/go/stephen
+ *
+ * - Bots get an OG-preview HTML page.
+ * - Humans get a 302 redirect.
+ * - Private links return 404 to unauthenticated visitors.
+ */
+app.get('/go/:slug', async (c) => {
+  return handleShortLink(c, c.req.param('slug'))
 })
 
 /**
- * GET /l/:slug  (legacy flat route — no prefix)
- * Looks up a bookmark by slug across all public bookmarks.
+ * GET /l/:prefix/:slug  (legacy namespaced route — kept for backward compatibility)
+ */
+app.get('/l/:prefix/:slug', async (c) => {
+  const { prefix, slug } = c.req.param()
+  const user = await getUserBySlugPrefix(c.env.DB, prefix)
+  if (!user) return c.notFound()
+  return handleShortLink(c, slug, user.id)
+})
+
+/**
+ * GET /l/:slug  (legacy flat route — kept for backward compatibility)
  */
 app.get('/l/:slug', async (c) => {
-  const slug = c.req.param('slug')
-  const bookmark = await getBookmarkBySlug(c.env.DB, slug)
-  if (!bookmark || !bookmark.is_public) return c.notFound()
-
-  c.executionCtx.waitUntil(
-    recordClick(
-      c.env.DB,
-      bookmark.id,
-      c.req.header('Referer') ?? null,
-      c.req.header('User-Agent') ?? null,
-    ),
-  )
-
-  return c.redirect(bookmark.url, 302)
+  return handleShortLink(c, c.req.param('slug'))
 })
 
 // ─── Authenticated API routes ─────────────────────────────────────────────────
@@ -334,7 +329,7 @@ app.post('/api/ai/enrich', authMiddleware, async (c) => {
   const { url = '', title = '', short_description = '', selected_text = '' } = body
   if (!url && !title) return c.json({ ai_summary: null, ai_tags: [] })
 
-  const model = c.env.AI_BOOKMARK_MODEL || '@cf/meta/llama-3.2-1b-instruct'
+  const model = c.env.AI_BOOKMARK_MODEL || '@cf/google/gemma-4-26b-a4b-it'
   const snippet = (selected_text || short_description).slice(0, 300)
 
   const messages = [{

@@ -11,7 +11,7 @@ A personal bookmark manager with AI Enrichment API, built on **Cloudflare Worker
 
 See the partner Gopher project for an AI powered backend that can consume Lumin's API to auto-tag and summarize bookmarks and RSS items.
 
-- Save bookmarks with a short slug: `d11.me/l/cowboys`
+- Save bookmarks with a short slug: `d11.me/go/cowboys`
 - One-click bookmarklet for any page
 - Tag, search, archive, and paginate your bookmarks
 - Bearer-token auth (token shown once on register, never stored plain)
@@ -184,10 +184,10 @@ Lumin uses **token-based authentication** — there are no passwords and no emai
 
 ### Step 1 — Choose a handle
 
-On the Create Account tab, enter a **handle** (called `slug_prefix` internally). This is a short, lowercase identifier that becomes part of every short link you create:
+On the Create Account tab, enter a **handle** (called `slug_prefix` internally). This is a short, lowercase identifier for your account and shared tag pages:
 
 ```
-handle: dp  →  short links at  d11.me/l/dp/cowboys
+handle: dp  →  shared tags at  d11.me/dp/share/<tag>
 ```
 
 The handle is your public namespace. It does not need to be your real name — use whatever you like. It must be 2–32 characters, lowercase alphanumeric, dashes, or underscores, and it must be unique across the system.
@@ -244,19 +244,15 @@ The tradeoff is that **you** are responsible for keeping the token safe. For a s
 
 ## How short links work
 
-Every user registers with a **slug prefix** (e.g. `dp`). When they create a bookmark with slug `cowboys`, the short link becomes:
+Bookmark slugs are globally unique. When you create a bookmark with slug `cowboys`, the short link becomes:
 
 ```
-https://d11.me/l/dp/cowboys
+https://d11.me/go/cowboys
 ```
 
-A flat alias (prefix omitted) also works if the slug is globally unique:
+Legacy `/l/<handle>/<slug>` and `/l/<slug>` URLs also remain supported for backward compatibility.
 
-```
-https://d11.me/l/cowboys
-```
-
-Visiting either URL redirects the browser (or returns OG metadata for bots/unfurlers).
+Visiting any of these URLs redirects the browser (or returns OG metadata for bots/unfurlers).
 
 ---
 

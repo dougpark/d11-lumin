@@ -371,7 +371,7 @@
             const user = currentUser || {}
             const displayName = user.full_name || user.slug_prefix || 'User'
             const handle = user.slug_prefix ? '@' + user.slug_prefix : '-'
-            const prefix = user.slug_prefix ? 'd11.me/l/' + user.slug_prefix + '/...' : '-'
+            const prefix = 'd11.me/go/...'
 
             return `
                 <section class="space-y-6">
@@ -385,7 +385,7 @@
                                     <dd class="font-medium text-g-black">${escHtml(handle)}</dd>
                                 </div>
                                 <div>
-                                    <dt class="text-g-gray">Share prefix</dt>
+                                    <dt class="text-g-gray">Short links</dt>
                                     <dd class="font-medium text-g-black">${escHtml(prefix)}</dd>
                                 </div>
                                 <div>

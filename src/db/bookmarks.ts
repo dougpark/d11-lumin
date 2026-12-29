@@ -139,15 +139,14 @@ export async function getBookmarkBySlug(
     return result ?? null
 }
 
-/** Check whether a slug is already taken for a given user. */
+/** Check whether a slug is already taken globally across all bookmarks. */
 export async function isSlugAvailable(
     db: D1Database,
-    userId: number,
     slug: string,
 ): Promise<boolean> {
     const row = await db
-        .prepare('SELECT id FROM bookmarks WHERE user_id = ? AND slug = ? LIMIT 1')
-        .bind(userId, slug)
+        .prepare('SELECT id FROM bookmarks WHERE slug = ? LIMIT 1')
+        .bind(slug)
         .first<{ id: number }>()
     return row === null
 }
