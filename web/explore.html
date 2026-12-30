@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Explore — Lumin</title>
+    <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+    <script src="/vendor/suite-menu.js"></script>
+    <script type="module" src="./explore.ts"></script>
+    <style>
+        .card-glow {
+            transition: box-shadow 0.18s ease, border-color 0.18s ease;
+        }
+
+        .card-glow:hover {
+            box-shadow: 0 0 0 2px #4285F4, 0 8px 28px rgba(66, 133, 244, 0.12);
+            border-color: #4285F4 !important;
+        }
+    </style>
+</head>
+
+<body class="bg-[#F0F2F5] font-sans text-g-black antialiased min-h-dvh flex flex-col">
+
+    <!-- Unified Sticky Lumin Header -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-g-border">
+        <div class="max-w-7xl mx-auto h-16 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+            <!-- Left: Brand + Page Title + Back to Top Tags -->
+            <div class="flex items-center gap-2 min-w-0">
+                <a href="/start" class="flex-shrink-0">
+                    <img src="/lumin_navbar_650.jpeg" alt="Lumin" class="h-7 sm:h-8 w-auto">
+                </a>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <h1 id="page-title" class="text-base font-semibold text-g-black leading-tight truncate">Explore</h1>
+                        <button id="btn-top-tags" type="button" title="All top tags"
+                            class="hidden text-[11px] font-medium text-g-blue hover:underline flex-shrink-0">← Tags</button>
+                    </div>
+                    <p id="header-user-name" class="text-xs text-g-gray truncate">Public view</p>
+                </div>
+            </div>
+
+            <!-- Center: Desktop Search -->
+            <div class="hidden md:block flex-1 max-w-md mx-2 relative">
+                <svg class="w-4 h-4 text-g-gray/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
+                </svg>
+                <input id="search-desktop" type="search" placeholder="Filter tags…"
+                    class="w-full bg-[#F3F4F6] focus:bg-white border border-transparent focus:border-g-blue rounded-full pl-9 pr-4 py-1.5 text-sm text-g-black focus:outline-none transition-colors">
+            </div>
+
+            <!-- Right: Mine / All toggle + Mobile Search + Suite Menu -->
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+                <div class="inline-flex items-center rounded-full bg-[#F3F4F6] p-0.5 text-xs">
+                    <button id="btn-mine" type="button"
+                        class="px-2.5 sm:px-3 py-1 rounded-full font-semibold bg-white text-g-blue shadow-xs transition-colors">Mine</button>
+                    <button id="btn-all" type="button"
+                        class="px-2.5 sm:px-3 py-1 rounded-full font-medium text-g-gray hover:text-g-black transition-colors">All</button>
+                </div>
+
+                <button id="btn-mobile-search" type="button"
+                    class="md:hidden p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                    aria-label="Toggle filter" title="Filter">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
+                    </svg>
+                </button>
+
+                <div class="relative">
+                    <button id="btn-suite-menu" type="button"
+                        class="p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                        aria-label="Open suite navigation" title="Suite navigation" aria-expanded="false">
+                        <svg class="w-5 h-5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                        </svg>
+                    </button>
+                    <div id="suite-menu"
+                        class="hidden absolute right-0 top-10 bg-white border border-g-border rounded-[12px] shadow-lg w-56 p-2 z-50">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Expandable Mobile Search Row -->
+        <div id="mobile-search-bar" class="hidden md:hidden px-3 pb-3 pt-2 border-t border-g-border/50 bg-white">
+            <div class="relative">
+                <svg class="w-4 h-4 text-g-gray/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
+                </svg>
+                <input id="search-mobile" type="search" placeholder="Filter tags…"
+                    class="w-full bg-[#F3F4F6] focus:bg-white border border-transparent focus:border-g-blue rounded-full pl-9 pr-4 py-2 text-sm text-g-black focus:outline-none transition-colors">
+            </div>
+        </div>
+    </header>
+
+    <!-- Loading -->
+    <div id="loading" class="flex-1 flex items-center justify-center py-28 gap-3 text-g-gray text-sm">
+        <div class="spinner"></div>
+        <span>Loading…</span>
+    </div>
+
+    <!-- Empty -->
+    <div id="empty" class="hidden flex-1 text-center py-28 px-6">
+        <p class="font-semibold text-g-black mb-1">No bookmarks found</p>
+        <p class="text-sm text-g-gray">No bookmarks tagged <span id="empty-tag" class="font-mono text-g-blue">#explore</span> found.</p>
+        <a href="/" class="mt-5 inline-block text-sm text-g-blue hover:underline">← Back to Bookmarks</a>
+    </div>
+
+    <!-- Card Grid -->
+    <main id="grid" class="hidden flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-7">
+        <div id="card-grid"></div>
+    </main>
+
+    <!-- Detail Modal -->
+    <div id="detail-backdrop" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-xs items-center justify-center p-4">
+        <div id="detail-modal" class="bg-white border border-g-border rounded-[20px] shadow-2xl w-full max-w-md p-6 flex flex-col gap-4">
+            <div class="flex items-start gap-3">
+                <div id="d-favicon" class="flex-shrink-0 mt-0.5"></div>
+                <div class="flex-1 min-w-0">
+                    <h2 id="d-title" class="font-semibold text-g-black text-base leading-snug"></h2>
+                    <a id="d-url" href="#" target="_blank" rel="noopener noreferrer"
+                        class="text-xs text-g-blue hover:underline truncate block mt-0.5"></a>
+                </div>
+                <button id="btn-close-detail" type="button" class="p-1 text-g-gray hover:text-g-black rounded">✕</button>
+            </div>
+            <p id="d-desc" class="hidden text-sm text-g-gray leading-relaxed"></p>
+            <div id="d-ai-wrap" class="hidden bg-blue-50 rounded-[12px] p-3">
+                <p class="text-[10px] font-semibold text-g-blue uppercase tracking-wider mb-1">AI Summary</p>
+                <p id="d-ai-summary" class="text-xs text-g-black leading-relaxed"></p>
+            </div>
+            <div id="d-tags-wrap" class="hidden flex-wrap gap-1.5 flex"></div>
+            <div class="flex items-center justify-between text-[11px] text-g-gray border-t border-g-border pt-3">
+                <span id="d-saved"></span>
+                <span id="d-hits"></span>
+            </div>
+            <a id="d-open-btn" href="#" target="_blank" rel="noopener noreferrer"
+                class="block text-center text-sm font-semibold text-white bg-g-blue hover:bg-blue-600 transition-colors rounded-full py-2.5">
+                Open link ↗
+            </a>
+        </div>
+    </div>
+
+</body>
+
+</html>

@@ -8,6 +8,7 @@ const r = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 const pages = {
     bookmarks: r('./web/bookmarks.html'),
     homepage: r('./web/homepage.html'),
+    explore: r('./web/explore.html'),
     health: r('./web/health.html'),
     food: r('./web/food.html'),
     notes: r('./web/notes.html'),

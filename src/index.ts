@@ -27,7 +27,6 @@ import { createInviteCode, listInviteCodes, revokeInviteCode, getInviteRedemptio
 import { getSetting } from './db/user_settings.ts'
 import { getCookie } from 'hono/cookie'
 import { fetchFeed, buildTagList, extractKeywords } from './utils/rss.ts'
-import { renderHeader } from './utils/header.ts'
 import { getBlogPostBySlug, listBlogArchive, listBlogAttachments, listBlogAttachmentsForNotes, listBlogPosts, listBlogPostsForRss, listBlogPostsForSitemap } from './db/blog.ts'
 import { BLOG_PAGE_SIZE, rewriteContentToCdnUrls } from './routes/blog.ts'
 import { renderMarkdownToHtml } from './utils/markdown.ts'
@@ -40,10 +39,6 @@ import {
 import landingHtml from './client/landing.html'
 // @ts-expect-error — text module loaded by Wrangler rule
 import stationHtml from './client/station.html'
-// @ts-expect-error — text module loaded by Wrangler rule
-import exploreHtml from './client/explore.html'
-// @ts-expect-error — text module loaded by Wrangler rule
-import hexploreHtml from './client/hexplore.html'
 // @ts-expect-error — text module loaded by Wrangler rule
 import shareTagHtml from './client/share.html'
 // @ts-expect-error — text module loaded by Wrangler rule
@@ -1932,10 +1927,7 @@ const serveBuiltPageAs = (assetPath: string) => async (c: Context<{ Bindings: En
 const serveBookmarksPage = serveBuiltPageAs('/bookmarks')
 const serveNewsPage = serveBuiltPageAs('/news')
 const serveHomepagePage = serveBuiltPageAs('/homepage')
-
-const exploreNavSlot = `<div class="hidden sm:flex items-center rounded-full border border-g-border bg-[#F8F9FA] p-0.5 gap-0.5 flex-shrink-0"><button id="btn-mine" onclick="setMode('personal')" class="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full transition-colors">Mine</button><button id="btn-all" onclick="setMode('community')" class="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full transition-colors">All</button></div>`
-const exploreHeader = renderHeader({ activePage: 'explore', pageTitle: 'Explore', searchPlaceholder: 'Filter tags', navTopTitle: 'Top tags', showAdd: false, dropdownItems: 'compact', showMobileFooter: true, navSlot: exploreNavSlot })
-const hexploreHeader = renderHeader({ activePage: 'explore', pageTitle: 'HExplore', searchPlaceholder: 'Filter tags', navTopTitle: 'Top tags', showAdd: false, dropdownItems: 'compact', showMobileFooter: true, navSlot: exploreNavSlot })
+const serveExplorePage = serveBuiltPageAs('/explore')
 
 app.get('/', (c) => {
   const authParam = c.req.query('auth')
@@ -1952,9 +1944,11 @@ app.get('/landing', (c) => c.html(landingHtml as string))
 app.get('/add', serveBookmarksPage)
 app.get('/bookmarks', serveBookmarksPage)
 app.get('/v/:dashboardTag', (c) => c.html(stationHtml as string))
-app.get('/e', (c) => c.html((exploreHtml as string).replace('%%HEADER%%', exploreHeader)))
-app.get('/e/:dashboardTag', (c) => c.html((exploreHtml as string).replace('%%HEADER%%', exploreHeader)))
-app.get('/he/:dashboardTag', (c) => c.html((hexploreHtml as string).replace('%%HEADER%%', hexploreHeader)))
+app.get('/e', serveExplorePage)
+app.get('/e/:dashboardTag', serveExplorePage)
+app.get('/he', serveExplorePage)
+app.get('/he/:dashboardTag', serveExplorePage)
+app.get('/explore', serveExplorePage)
 app.get('/h/:bookmarkId', serveHomepagePage)
 app.get('/m/:bookmarkId', serveHomepagePage)
 app.get('/:handle/share/:tag', (c) => c.html(shareTagHtml as string))
