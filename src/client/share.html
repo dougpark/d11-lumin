@@ -211,19 +211,6 @@
 
         async function clipBookmark(btn) {
             if (btn.dataset.clipping || btn.dataset.clipped) return
-            const token = localStorage.getItem('d11_token')
-            if (!token) {
-                btn.innerHTML = X_SVG
-                btn.title = 'Sign in to save bookmarks'
-                btn.className = btn.className.replace('text-g-gray', 'text-amber-400')
-                setTimeout(() => {
-                    btn.innerHTML = CLIP_SVG
-                    btn.className = btn.className.replace('text-amber-400', 'text-g-gray')
-                    btn.title = 'Save to my bookmarks'
-                }, 2000)
-                return
-            }
-
             btn.dataset.clipping = '1'
             btn.innerHTML = SPIN_SVG
 
@@ -238,15 +225,13 @@
             }
             const post = (slug) => fetch('/api/bookmarks', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ ...body, slug }),
             })
 
             let res = await post(body.slug)
             if (res.status === 409) {
-                const chk = await fetch('/api/bookmarks/check-url?url=' + encodeURIComponent(url), {
-                    headers: { 'Authorization': 'Bearer ' + token },
-                }).then(r => r.json()).catch(() => ({}))
+                const chk = await fetch('/api/bookmarks/check-url?url=' + encodeURIComponent(url)).then(r => r.json()).catch(() => ({}))
                 if (chk.exists) {
                     delete btn.dataset.clipping
                     setClipped(btn)
@@ -273,15 +258,15 @@
 
         // Mark rows already saved by the signed-in viewer
         async function markAlreadyClipped() {
-            const token = localStorage.getItem('d11_token')
-            if (!token) return
             const buttons = [...document.querySelectorAll('.clip-btn')]
             if (!buttons.length) return
+            try {
+                const me = await fetch('/api/auth/me')
+                if (!me.ok) return
+            } catch { return }
             await Promise.all(buttons.map(async btn => {
                 try {
-                    const res = await fetch('/api/bookmarks/check-url?url=' + encodeURIComponent(btn.dataset.url), {
-                        headers: { 'Authorization': 'Bearer ' + token },
-                    })
+                    const res = await fetch('/api/bookmarks/check-url?url=' + encodeURIComponent(btn.dataset.url))
                     if (!res.ok) return
                     const { exists } = await res.json()
                     if (exists) setClipped(btn)

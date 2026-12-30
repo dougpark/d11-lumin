@@ -4,7 +4,7 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { cors } from 'hono/cors'
 import type { User, ApiToken } from './db/types.ts'
-import { authMiddleware } from './middleware/authMiddleware.ts'
+import { authMiddleware, resolveOptionalSession } from './middleware/authMiddleware.ts'
 import { apiTokenMiddleware } from './middleware/apiTokenMiddleware.ts'
 import authRoutes from './routes/auth.ts'
 import bookmarkRoutes from './routes/bookmarks.ts'
@@ -19,11 +19,12 @@ import foodRoutes from './routes/food.ts'
 import cdnRoutes from './routes/cdn.ts'
 import blogRoutes from './routes/blog.ts'
 import { getBookmarkBySlug, recordClick } from './db/bookmarks.ts'
-import { getUserBySlugPrefix, getUserByTokenHash } from './db/users.ts'
+import { getUserBySlugPrefix } from './db/users.ts'
+import { SESSION_COOKIE } from './db/sessions.ts'
+import type { EmailBinding } from './utils/email.ts'
 import { getSharedTag, incrementSharedTagViews } from './db/sharedTags.ts'
 import { createInviteCode, listInviteCodes, revokeInviteCode, getInviteRedemptions } from './db/invites.ts'
 import { getSetting } from './db/user_settings.ts'
-import { extractBearer, hashToken } from './utils/auth.ts'
 import { getCookie } from 'hono/cookie'
 import { fetchFeed, buildTagList, extractKeywords } from './utils/rss.ts'
 import { renderHeader } from './utils/header.ts'
@@ -95,6 +96,8 @@ export type Env = {
   CDN_PUBLIC_BASE_URL: string
   CF_ZONE_ID: string
   CF_API_TOKEN: string
+  EMAIL: EmailBinding
+  MAIL_FROM: string
   ASSETS: Fetcher
 }
 
@@ -190,16 +193,10 @@ app.use('*', async (c, next) => {
 app.route('/api/auth', authRoutes)
 
 async function handleShortLink(c: Context<{ Bindings: Env; Variables: Variables }>, slug: string, expectedUserId?: number) {
-  // Resolve the requesting user from the auth cookie (if present) so we can
-  // pass their id to getBookmarkBySlug — which filters private bookmarks at
-  // the SQL level using (is_public = 1 OR user_id = ?).
-  let requestingUserId: number | undefined
-  const rawToken = getCookie(c, 'd11_auth')
-  if (rawToken) {
-    const tokenHash = await hashToken(decodeURIComponent(rawToken))
-    const requestingUser = await getUserByTokenHash(c.env.DB, tokenHash)
-    requestingUserId = requestingUser?.id
-  }
+  // Resolve the requesting user from the HttpOnly session cookie (if present) so
+  // getBookmarkBySlug can allow owners to visit their own private short links.
+  const requestingUser = await resolveOptionalSession(c)
+  const requestingUserId = requestingUser?.id
 
   const bookmark = await getBookmarkBySlug(c.env.DB, slug, requestingUserId)
   if (!bookmark) return c.notFound()
@@ -887,18 +884,11 @@ app.get('/api/v/:dashboardTag', async (c) => {
   // ?community forces the public-all-users query regardless of auth
   const community = c.req.query('community') !== undefined
 
-  // Optional auth via Bearer token or cookie (skipped in community mode)
+  // Optional auth via HttpOnly session cookie (skipped in community mode)
   let userId: number | undefined
   if (!community) {
-    const authHeader = c.req.header('Authorization')
-    const bearerToken = authHeader?.replace(/^Bearer\s+/i, '').trim()
-    const cookieToken = getCookie(c, 'd11_auth')
-    const rawToken = bearerToken || cookieToken
-    if (rawToken) {
-      const tokenHash = await hashToken(decodeURIComponent(rawToken))
-      const user = await getUserByTokenHash(c.env.DB, tokenHash)
-      userId = user?.id
-    }
+    const user = await resolveOptionalSession(c)
+    userId = user?.id
   }
 
   // The LIKE pattern safely bound as a parameter — not interpolated into SQL
@@ -964,12 +954,8 @@ app.get('/api/e', async (c) => {
 
   let userId: number | undefined
   if (!community) {
-    const rawToken = getCookie(c, 'd11_auth')
-    if (rawToken) {
-      const tokenHash = await hashToken(decodeURIComponent(rawToken))
-      const user = await getUserByTokenHash(c.env.DB, tokenHash)
-      userId = user?.id
-    }
+    const user = await resolveOptionalSession(c)
+    userId = user?.id
   }
 
   // Fetch only tag_list — no need for other columns
@@ -1015,18 +1001,11 @@ app.get('/api/e/:dashboardTag', async (c) => {
   // ?community forces the public-all-users query regardless of auth
   const community = c.req.query('community') !== undefined
 
-  // Optional auth via Bearer token or cookie (skipped in community mode)
+  // Optional auth via HttpOnly session cookie (skipped in community mode)
   let userId: number | undefined
   if (!community) {
-    const authHeader = c.req.header('Authorization')
-    const bearerToken = authHeader?.replace(/^Bearer\s+/i, '').trim() || ''
-    const cookieToken = getCookie(c, 'd11_auth')
-    const rawToken = bearerToken || (cookieToken ? decodeURIComponent(cookieToken) : '')
-    if (rawToken) {
-      const tokenHash = await hashToken(rawToken)
-      const user = await getUserByTokenHash(c.env.DB, tokenHash)
-      userId = user?.id
-    }
+    const user = await resolveOptionalSession(c)
+    userId = user?.id
   }
 
   // The LIKE pattern safely bound as a parameter — not interpolated into SQL
@@ -1101,18 +1080,11 @@ app.get('/api/homepage/:bookmarkId', async (c) => {
   // ?community forces the public-all-users query regardless of auth
   const community = c.req.query('community') !== undefined
 
-  // Optional auth via Bearer token or cookie (skipped in community mode)
+  // Optional auth via HttpOnly session cookie (skipped in community mode)
   let userId: number | undefined
   if (!community) {
-    const authHeader = c.req.header('Authorization')
-    const bearerToken = authHeader?.replace(/^Bearer\s+/i, '').trim() || ''
-    const cookieToken = getCookie(c, 'd11_auth')
-    const rawToken = bearerToken || (cookieToken ? decodeURIComponent(cookieToken) : '')
-    if (rawToken) {
-      const tokenHash = await hashToken(rawToken)
-      const user = await getUserByTokenHash(c.env.DB, tokenHash)
-      userId = user?.id
-    }
+    const user = await resolveOptionalSession(c)
+    userId = user?.id
   }
 
   // The LIKE pattern safely bound as a parameter — not interpolated into SQL
@@ -1201,14 +1173,8 @@ app.get('/api/share/:handle/:tag', async (c) => {
   if (!shared) return c.json({ error: 'Not found' }, 404)
 
   // Optional auth — only used to detect whether the viewer IS the owner
-  let viewerId: number | undefined
-  const rawToken = getCookie(c, 'd11_auth')
-  if (rawToken) {
-    const tokenHash = await hashToken(decodeURIComponent(rawToken))
-    const viewer = await getUserByTokenHash(c.env.DB, tokenHash)
-    viewerId = viewer?.id
-  }
-  const isOwner = viewerId === owner.id
+  const viewer = await resolveOptionalSession(c)
+  const isOwner = viewer?.id === owner.id
 
   // The LIKE pattern safely bound as a parameter — not interpolated into SQL
   const likePattern = `%"${rawTag}"%`
@@ -1263,7 +1229,7 @@ app.get('/api/share/:handle/:tag', async (c) => {
     tag: rawTag,
     bookmarks,
     count: bookmarks.length,
-    authenticated: !!viewerId,
+    authenticated: !!viewer,
     isOwner,
   })
 })
@@ -1918,7 +1884,12 @@ const hexploreHeader = renderHeader({ activePage: 'explore', pageTitle: 'HExplor
 
 const newsHeader = renderHeader({ activePage: 'news', pageTitle: 'News', searchPlaceholder: 'Filter topics', navTopTitle: 'All topics', showAdd: false, dropdownItems: 'compact', showMobileFooter: true })
 app.get('/', (c) => {
-  const hasAuthCookie = !!getCookie(c, 'd11_auth')
+  const authParam = c.req.query('auth')
+  if (authParam === 'login' || authParam === 'register') {
+    const reqUrl = new URL(c.req.url)
+    return c.redirect(`/login${reqUrl.search}`, 302)
+  }
+  const hasAuthCookie = !!getCookie(c, SESSION_COOKIE)
   const hasQuery = Object.keys(c.req.query()).length > 0
   if (!hasAuthCookie && !hasQuery) return c.html(landingHtml as string)
   return c.html((appHtml as string).replace('%%HEADER%%', appHeader))
@@ -2163,6 +2134,15 @@ const serveBuiltPage = async (c: Context<{ Bindings: Env; Variables: Variables }
   const res = await c.env.ASSETS.fetch(c.req.raw)
   return new Response(res.body, res)
 }
+const serveBuiltPageAs = (assetPath: string) => async (c: Context<{ Bindings: Env; Variables: Variables }>) => {
+  const url = new URL(c.req.url)
+  url.pathname = assetPath
+  const res = await c.env.ASSETS.fetch(new Request(url.toString(), c.req.raw))
+  return new Response(res.body, res)
+}
+app.get('/login', serveBuiltPage)
+app.get('/auth/verify', serveBuiltPageAs('/verify.html'))
+app.get('/verify', serveBuiltPage)
 app.get('/health', serveBuiltPage)
 app.get('/health/report', (c) => c.html(healthReportHtml as string))
 app.get('/food', serveBuiltPage)
@@ -2171,16 +2151,11 @@ app.get('/s', (c) => c.html(startHtml as string))
 
 // GET /homepage — redirect to the user's configured homepage URL, or /n as a fallback
 app.get('/homepage', async (c) => {
-  const token = extractBearer(c.req.header('Authorization')) ||
-    (getCookie(c, 'd11_auth') ? decodeURIComponent(getCookie(c, 'd11_auth')!) : null)
-
-  if (token) {
-    const user = await getUserByTokenHash(c.env.DB, await hashToken(token))
-    if (user) {
-      const homepageUrl = await getSetting(c.env.DB, user.id, 'system', 'homepage_url')
-      if (typeof homepageUrl === 'string' && homepageUrl.trim()) {
-        return c.redirect(homepageUrl, 302)
-      }
+  const user = await resolveOptionalSession(c)
+  if (user) {
+    const homepageUrl = await getSetting(c.env.DB, user.id, 'system', 'homepage_url')
+    if (typeof homepageUrl === 'string' && homepageUrl.trim()) {
+      return c.redirect(homepageUrl, 302)
     }
   }
 

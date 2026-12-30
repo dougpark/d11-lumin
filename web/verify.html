@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verifying Sign In — d11.me</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body class="bg-[#FAFAFA] text-g-black font-sans antialiased min-h-screen flex flex-col items-center justify-center px-4 py-12">
+
+    <div class="w-full max-w-md bg-white border border-g-border rounded-[24px] p-8 shadow-sm text-center">
+        <div id="state-loading" class="space-y-4">
+            <div class="spinner mx-auto"></div>
+            <h1 class="text-lg font-semibold text-g-black">Signing you in…</h1>
+            <p class="text-sm text-g-gray">Verifying your one-time sign-in link.</p>
+        </div>
+
+        <div id="state-error" class="hidden space-y-4">
+            <div class="w-12 h-12 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.65 18h16.7a1 1 0 00.86-1.5l-7.5-13a1 1 0 00-1.72 0z" />
+                </svg>
+            </div>
+            <h1 class="text-lg font-semibold text-g-black">Sign-in link couldn't be verified</h1>
+            <p id="error-message" class="text-sm text-g-gray"></p>
+            <a href="/login"
+                class="inline-block bg-g-blue hover:bg-blue-600 text-white font-semibold text-sm px-6 py-2.5 rounded-full transition-colors">
+                Back to Sign In
+            </a>
+        </div>
+    </div>
+
+    <script type="module" src="./verify.ts"></script>
+</body>
+
+</html>

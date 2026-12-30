@@ -1482,7 +1482,6 @@
     <script src="/notes/notes-editor.js"></script>
     <script>
         const state = {
-            token: localStorage.getItem('d11_token') || '',
             user: null,
             noteChannels: [],
             noteAllActiveCount: 0,
@@ -1622,7 +1621,7 @@
         // ─── Shared utilities ─────────────────────────────────────────────────
 
         function authHeaders() {
-            return { 'Authorization': `Bearer ${state.token}` }
+            return {}
         }
 
         function esc(text) {
@@ -1679,10 +1678,10 @@
             return data
         }
 
-        function doLogout() {
+        async function doLogout() {
+            try { await fetch('/api/auth/logout', { method: 'POST' }) } catch { /* ignore */ }
             localStorage.removeItem('d11_token')
-            document.cookie = 'd11_auth=; path=/; SameSite=Lax; Secure; max-age=0'
-            location.href = '/'
+            location.href = '/landing'
         }
 
         function formatBytes(bytes) {
@@ -3453,7 +3452,6 @@
                 form.set('file', file)
                 const xhr = new XMLHttpRequest()
                 xhr.open('POST', `/api/notes/${noteId}/attachments`)
-                xhr.setRequestHeader('Authorization', `Bearer ${state.token}`)
 
                 xhr.upload.onprogress = (event) => {
                     if (!event.lengthComputable) return
@@ -3600,10 +3598,6 @@
         // ─── Bootstrap ────────────────────────────────────────────────────────
 
         async function bootstrap() {
-            if (!state.token) {
-                location.href = '/'
-                return
-            }
 
             try {
                 const me = await api('/api/auth/me', { method: 'GET' })

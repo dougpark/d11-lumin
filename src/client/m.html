@@ -884,17 +884,8 @@
             return `lumin-homepage-open:${bookmarkId}`
         }
 
-        function getAuthToken() {
-            try {
-                return window.localStorage.getItem('d11_token') || ''
-            } catch {
-                return ''
-            }
-        }
-
         function authHeaders() {
-            const token = activeToken || getAuthToken()
-            return token ? { Authorization: 'Bearer ' + token } : {}
+            return {}
         }
 
         function setPageUser(user) {
@@ -920,16 +911,8 @@
         }
 
         async function loadCurrentUser() {
-            const token = getAuthToken()
-            if (!token) {
-                setPageUser(null)
-                return
-            }
-
-            activeToken = token
-
             try {
-                const response = await fetch('/api/auth/me', { headers: { Authorization: 'Bearer ' + token } })
+                const response = await fetch('/api/auth/me')
                 if (!response.ok) {
                     setPageUser(null)
                     return

@@ -273,17 +273,9 @@
         }
 
         // ── Auth check ────────────────────────────────────────────────────────
-        function getToken() {
-            const match = document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith('d11_auth='))
-            return match ? decodeURIComponent(match.slice('d11_auth='.length)) : ''
-        }
-
-        token = getToken()
-        if (!token) {
-            showEl('auth-gate')
-        } else {
-            showEl('app')
-        }
+        fetch('/api/auth/me').then(r => {
+            if (!r.ok) { showEl('auth-gate') } else { showEl('app') }
+        }).catch(() => showEl('auth-gate'))
 
         // ── File input / drop zone ────────────────────────────────────────────
         const fileInput = qs('#file-input')
@@ -404,7 +396,6 @@
                     const res = await fetch('/api/bookmarks/import', {
                         method: 'POST',
                         headers: {
-                            'Authorization': 'Bearer ' + token,
                             'Content-Type': 'application/json',
                         },
                         body: JSON.stringify({ bookmarks: batches[i] }),

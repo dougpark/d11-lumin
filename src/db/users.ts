@@ -14,6 +14,18 @@ export async function getUserByTokenHash(
     return result ?? null
 }
 
+/** Look up a user by their normalized (lowercase) email address. */
+export async function getUserByEmail(
+    db: D1Database,
+    email: string,
+): Promise<User | null> {
+    const result = await db
+        .prepare('SELECT * FROM users WHERE LOWER(email) = ? LIMIT 1')
+        .bind(email.trim().toLowerCase())
+        .first<User>()
+    return result ?? null
+}
+
 /** Look up a user by their slug_prefix (used to resolve namespaced short links). */
 export async function getUserBySlugPrefix(
     db: D1Database,

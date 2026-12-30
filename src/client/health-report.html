@@ -234,8 +234,7 @@
         }
 
         function api(method, path) {
-            const token = localStorage.getItem('d11_token') || ''
-            return fetch(path, { method, headers: { 'Authorization': 'Bearer ' + token } })
+            return fetch(path, { method })
         }
 
         function formatDate(value) {
@@ -352,11 +351,6 @@
         }
 
         async function boot() {
-            const token = localStorage.getItem('d11_token') || ''
-            if (!token) {
-                location.href = '/'
-                return
-            }
 
             const params = new URLSearchParams(location.search)
             const since = params.get('since') || ''

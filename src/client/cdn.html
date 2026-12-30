@@ -231,8 +231,7 @@
         }
 
         function authHeaders() {
-            const token = localStorage.getItem('d11_token')
-            return { 'Authorization': 'Bearer ' + token }
+            return {}
         }
 
         let currentPrefix = ''
@@ -600,7 +599,6 @@
 
             const xhr = new XMLHttpRequest()
             xhr.open('POST', '/api/admin/cdn/objects')
-            xhr.setRequestHeader('Authorization', 'Bearer ' + localStorage.getItem('d11_token'))
             xhr.upload.addEventListener('progress', (e) => {
                 if (!e.lengthComputable) return
                 const pct = Math.round((e.loaded / e.total) * 100)
@@ -638,9 +636,6 @@
 
         // ── Boot ──
         async function boot() {
-            const token = localStorage.getItem('d11_token')
-            if (!token) { location.href = '/'; return }
-
             let me
             try {
                 const meRes = await fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + token } })

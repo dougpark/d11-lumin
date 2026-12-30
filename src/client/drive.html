@@ -520,7 +520,6 @@
                 ...options,
                 headers: {
                     ...(options.headers || {}),
-                    Authorization: `Bearer ${state.token}`,
                 },
             })
 
@@ -528,8 +527,7 @@
             try { payload = await res.json() } catch { /* ignore */ }
 
             if (res.status === 401) {
-                localStorage.removeItem('d11_token')
-                location.href = '/'
+                location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search)
                 throw new Error('Unauthorized')
             }
             if (!res.ok) throw new Error(payload.error || 'Request failed')
@@ -2083,7 +2081,6 @@
 
                         const xhr = new XMLHttpRequest()
                         xhr.open('POST', '/api/drive/files')
-                        xhr.setRequestHeader('Authorization', `Bearer ${state.token}`)
 
                         xhr.upload.onprogress = (event) => {
                             if (!event.lengthComputable) return
@@ -2549,14 +2546,8 @@
         }
 
         async function bootstrap() {
-            state.token = localStorage.getItem('d11_token') || ''
-            if (!state.token) {
-                location.href = '/'
-                return
-            }
-
             try {
-                const meRes = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${state.token}` } })
+                const meRes = await fetch('/api/auth/me')
                 if (!meRes.ok) throw new Error('Unauthorized')
                 state.user = await meRes.json()
 
@@ -2574,8 +2565,7 @@
                 await loadItems()
                 setStatus('Drive ready')
             } catch {
-                localStorage.removeItem('d11_token')
-                location.href = '/'
+                location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search)
             }
         }
 

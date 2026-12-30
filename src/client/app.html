@@ -997,21 +997,6 @@
             // Parse URL params once — used for both auto-login and bookmarklet pre-fill
             const params = new URLSearchParams(location.search)
 
-            // Auto-login from bookmarked login link (?token=…)
-            // Always clean the token from the URL — covers first login, account
-            // switching, and refreshes where the magic link is still in the bar.
-            const tokenParam = params.get('token')
-            if (tokenParam) {
-                params.delete('token')
-                const clean = location.pathname + (params.toString() ? '?' + params.toString() : '')
-                history.replaceState(null, '', clean)
-                localStorage.setItem('d11_token', tokenParam)
-                setAuthCookie(tokenParam)
-            }
-            S.token = localStorage.getItem('d11_token')
-            // Keep auth cookie in sync so /go/ (and legacy /l/) routes can verify ownership
-            if (S.token) setAuthCookie(S.token)
-
             // Pre-fill from ?url= query param (bookmarklet)
             const preUrl = params.get('url')
             const preTitle = params.get('title')
@@ -1027,22 +1012,20 @@
             if (nextParam && nextParam.startsWith('/')) S.postLoginNext = nextParam
             S.inviteCode = params.get('invite') || null
 
-            if (!S.token) {
-                if (authParam === 'login' || authParam === 'register' || preUrl) {
-                    goTo('login')
-                    switchTab(authParam === 'register' ? 'register' : 'login')
-                } else {
-                    // No token and no explicit login/register intent — send guests to
-                    // the standalone marketing landing page (src/client/landing.html),
-                    // served at "/" by index.ts.
-                    location.href = '/'
-                }
-                if (preUrl) { S._preUrl = preUrl; S._preTitle = preTitle; S._preDesc = preDesc; S._preText = preText }
+            if (authParam === 'login' || authParam === 'register') {
+                location.replace('/login' + location.search)
                 return
             }
 
             const ok = await validateToken()
-            if (!ok) { goTo('login'); return }
+            if (!ok) {
+                if (preUrl || editId || location.pathname === '/add') {
+                    location.replace('/login?next=' + encodeURIComponent(location.pathname + location.search))
+                } else {
+                    location.replace('/landing')
+                }
+                return
+            }
 
             goTo('dashboard')
             initBookmarklet()
@@ -1100,25 +1083,13 @@
             if (mobileAdminLink) mobileAdminLink.classList.toggle('hidden', !isAdmin)
         }
 
-        function setAuthCookie(token) {
-            document.cookie = `d11_auth=${encodeURIComponent(token)}; path=/; SameSite=Lax; Secure; max-age=31536000`
-        }
-        function clearAuthCookie() {
-            document.cookie = 'd11_auth=; path=/; SameSite=Lax; Secure; max-age=0'
-        }
-
-        function copyLoginLink() {
-            const url = `${location.origin}/?token=${encodeURIComponent(S.token)}`
-            navigator.clipboard.writeText(url)
-            toast('Login link copied — bookmark it in your browser!')
-            qs('#user-menu').classList.add('hidden')
-        }
-
-        function doLogout() {
+        async function doLogout() {
+            try {
+                await fetch('/api/auth/logout', { method: 'POST' })
+            } catch { /* proceed */ }
             localStorage.removeItem('d11_token')
-            clearAuthCookie()
-            S.token = null; S.user = null
-            location.reload()
+            S.user = null
+            location.href = '/landing'
         }
 
         // ── Export / Import ───────────────────────────────────────────────────────────
@@ -2363,11 +2334,7 @@
         function api(method, path, body) {
             const opts = {
                 method,
-                headers: {
-                    'Authorization': 'Bearer ' + S.token,
-                    ...(body ? { 'Content-Type': 'application/json' } : {}),
-                },
-                ...(body ? { body: JSON.stringify(body) } : {}),
+                ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
             }
             return fetch(path, opts)
         }
@@ -2621,7 +2588,7 @@
             try {
                 const res = await fetch('/api/ai/enrich', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + S.token },
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         url,
                         title: qs('#m-title').value.trim(),

@@ -8,6 +8,8 @@ const r = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 const pages = {
     health: r('./web/health.html'),
     food: r('./web/food.html'),
+    login: r('./web/login.html'),
+    verify: r('./web/verify.html'),
 }
 
 export default defineConfig({

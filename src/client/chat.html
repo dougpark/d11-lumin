@@ -650,7 +650,6 @@
 
     <script>
         const state = {
-            token: localStorage.getItem('d11_token') || '',
             user: null,
             channels: [],
 
@@ -718,9 +717,7 @@
         }
 
         function authHeaders() {
-            return {
-                'Authorization': `Bearer ${state.token}`,
-            }
+            return {}
         }
 
         function esc(text) {
@@ -756,10 +753,10 @@
             return data
         }
 
-        function doLogout() {
+        async function doLogout() {
+            try { await fetch('/api/auth/logout', { method: 'POST' }) } catch { /* ignore */ }
             localStorage.removeItem('d11_token')
-            document.cookie = 'd11_auth=; path=/; SameSite=Lax; Secure; max-age=0'
-            location.href = '/'
+            location.href = '/landing'
         }
 
         function syncUrlState() {
@@ -1512,10 +1509,6 @@
         }
 
         async function bootstrap() {
-            if (!state.token) {
-                location.href = '/'
-                return
-            }
 
             try {
                 const me = await api('/api/auth/me', { method: 'GET' })

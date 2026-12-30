@@ -1,5 +1,5 @@
 import { qs, escHtml } from './lib/dom.ts'
-import { api, apiError, getToken } from './lib/api.ts'
+import { api, apiError } from './lib/api.ts'
 import { requireUser, initSuiteMenu, applyUserToHeader } from './lib/session.ts'
 import { createTimestampField, to12HourParts, type AmPm } from './lib/timestamp.ts'
 import { createSaveIndicator, mergeEntries, formatEntryTimestamp } from './lib/entries.ts'
@@ -335,7 +335,6 @@ async function uploadPhoto(file: File) {
         try {
             res = await fetch('/api/food/entries/photo', {
                 method: 'POST',
-                headers: { Authorization: 'Bearer ' + getToken() },
                 body: form,
                 signal: controller.signal,
             })

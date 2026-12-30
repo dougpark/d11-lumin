@@ -1,4 +1,4 @@
-import { api, getToken } from './api.ts'
+import { api } from './api.ts'
 
 export type CurrentUser = {
     id: number
@@ -18,13 +18,9 @@ declare global {
 
 /** Loads the signed-in user, or redirects to the login page and returns null. */
 export async function requireUser(): Promise<CurrentUser | null> {
-    if (!getToken()) {
-        location.href = '/'
-        return null
-    }
     const res = await api('GET', '/api/auth/me')
     if (!res.ok) {
-        location.href = '/'
+        location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search)
         return null
     }
     return res.json() as Promise<CurrentUser>

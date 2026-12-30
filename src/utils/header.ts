@@ -167,9 +167,7 @@ const SHARED_SCRIPT = `<script>
         if (window.__headerInitDone) return
         window.__headerInitDone = true
         try {
-            var token = localStorage.getItem('d11_token')
-            if (!token) return
-            var res = await fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + token } })
+            var res = await fetch('/api/auth/me')
             if (!res.ok) return
             var user = await res.json()
             window.__headerUser = user
@@ -218,24 +216,12 @@ const SHARED_SCRIPT = `<script>
         }
     })
 
-    // ── Shared auth actions (overridden by app.html's own definitions) ────────
-    function copyLoginLink() {
-        var token = localStorage.getItem('d11_token')
-        if (!token) return
-        navigator.clipboard.writeText(location.origin + '/?token=' + encodeURIComponent(token))
-        if (typeof toast === 'function') toast('Login link copied \u2014 bookmark it in your browser!')
-        var m = document.getElementById('user-menu')
-        if (m) m.classList.add('hidden')
-        var mm = document.getElementById('mobile-user-menu')
-        if (mm) mm.classList.add('hidden')
-        if (window.LuminSuiteMenu && typeof window.LuminSuiteMenu.closeAll === 'function') {
-            window.LuminSuiteMenu.closeAll()
-        }
-    }
-
-    function doLogout() {
+    // ── Shared auth actions ──────────────────────────────────────────────────
+    async function doLogout() {
+        try {
+            await fetch('/api/auth/logout', { method: 'POST' })
+        } catch (e) { /* proceed to landing */ }
         localStorage.removeItem('d11_token')
-        document.cookie = 'd11_auth=; path=/; SameSite=Lax; Secure; max-age=0'
         location.href = '/'
     }
 
