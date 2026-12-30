@@ -90,6 +90,12 @@
     <!-- ── Content ── -->
     <main id="content" class="hidden max-w-3xl mx-auto px-6 py-8 space-y-8">
 
+        <!-- Scope heading -->
+        <div>
+            <h2 class="text-lg font-semibold text-g-black">Your Bookmark Analytics</h2>
+            <p id="analytics-user-scope" class="text-xs text-g-gray mt-0.5">Showing stats for your account only.</p>
+        </div>
+
         <!-- Summary stat tiles -->
         <div id="analytics-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
 
@@ -158,8 +164,12 @@
 
         function setHeaderUserName(user) {
             const el = qs('#header-user-name')
-            if (!el || !user) return
-            el.textContent = user.full_name || user.slug_prefix || 'User'
+            if (el && user) el.textContent = user.full_name || user.slug_prefix || 'User'
+            const scopeEl = qs('#analytics-user-scope')
+            if (scopeEl && user) {
+                const label = user.slug_prefix ? '@' + user.slug_prefix : (user.full_name || 'your account')
+                scopeEl.textContent = 'Showing bookmark stats for ' + label + ' only.'
+            }
         }
 
         function api(method, path) {

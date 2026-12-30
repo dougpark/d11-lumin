@@ -638,12 +638,12 @@
         async function boot() {
             let me
             try {
-                const meRes = await fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + token } })
-                if (!meRes.ok) { location.href = '/'; return }
+                const meRes = await fetch('/api/auth/me')
+                if (!meRes.ok) { location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search); return }
                 me = await meRes.json()
                 qs('#header-user-name').textContent = me.full_name || me.slug_prefix || 'User'
                 window.LuminSuiteMenu.setAdminAccess(me.is_admin === 1)
-            } catch { location.href = '/'; return }
+            } catch { location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search); return }
 
             try {
                 await loadObjects('', null, false)
