@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bookmarks — Lumin</title>
+    <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+    <script src="/vendor/suite-menu.js"></script>
+    <script type="module" src="./app.ts"></script>
+    <style>
+        .md-content p {
+            margin: 0.25rem 0;
+        }
+
+        .md-content ul,
+        .md-content ol {
+            padding-left: 1.25rem;
+            margin: 0.25rem 0;
+            list-style: disc;
+        }
+
+        .md-content a {
+            color: #4285F4;
+            text-decoration: underline;
+        }
+
+        .md-content code {
+            background: #F3F4F6;
+            padding: 0.1rem 0.3rem;
+            border-radius: 4px;
+            font-size: 0.85em;
+        }
+    </style>
+</head>
+
+<body class="bg-[#F0F2F5] font-sans text-g-black antialiased min-h-dvh flex flex-col">
+
+    <!-- Unified Sticky Lumin Header — Uncramped on mobile, Suite Menu always visible -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-g-border">
+        <div class="max-w-7xl mx-auto h-16 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+            <!-- Left: Drawer toggle + Brand -->
+            <div class="flex items-center gap-2 min-w-0">
+                <button id="btn-mobile-sidebar" type="button"
+                    class="lg:hidden flex-shrink-0 p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                    aria-label="Open tags and filters" title="Tags & Filters">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6h16M4 12h16M4 18h10" />
+                    </svg>
+                </button>
+                <button id="btn-toggle-sidebar" type="button"
+                    class="hidden lg:inline-flex flex-shrink-0 p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                    aria-label="Toggle sidebar" title="Toggle sidebar">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6h16M4 12h10M4 18h16" />
+                    </svg>
+                </button>
+
+                <a href="/start" class="flex-shrink-0">
+                    <img src="/lumin_navbar_650.jpeg" alt="Lumin" class="h-7 sm:h-8 w-auto">
+                </a>
+                <div class="min-w-0 hidden sm:block">
+                    <h1 class="text-base font-semibold text-g-black leading-tight truncate">Bookmarks</h1>
+                    <p id="header-user-name" class="text-xs text-g-gray truncate">Loading…</p>
+                </div>
+            </div>
+
+            <!-- Center: Desktop Search Bar -->
+            <div class="hidden md:block flex-1 max-w-md mx-2 relative">
+                <svg class="w-4 h-4 text-g-gray/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
+                </svg>
+                <input id="search-desktop" type="search" placeholder='Search… or "since april 2023"'
+                    class="w-full bg-[#F3F4F6] focus:bg-white border border-transparent focus:border-g-blue rounded-full pl-9 pr-4 py-1.5 text-sm text-g-black focus:outline-none transition-colors">
+            </div>
+
+            <!-- Right: Mobile Search Toggle + Add + Suite Menu (never overflows) -->
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+                <button id="btn-mobile-search" type="button"
+                    class="md:hidden p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                    aria-label="Toggle search" title="Search bookmarks">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
+                    </svg>
+                </button>
+
+                <button id="btn-add-bookmark" type="button"
+                    class="inline-flex items-center gap-1.5 bg-g-blue hover:bg-blue-600 text-white text-xs sm:text-sm font-medium px-3 sm:px-4 py-2 rounded-full transition-colors shadow-xs">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span class="hidden sm:inline">Add</span>
+                </button>
+
+                <div class="relative">
+                    <button id="btn-suite-menu" type="button"
+                        class="p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                        aria-label="Open suite navigation" title="Suite navigation" aria-expanded="false">
+                        <svg class="w-5 h-5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                        </svg>
+                    </button>
+                    <div id="suite-menu"
+                        class="hidden absolute right-0 top-10 bg-white border border-g-border rounded-[12px] shadow-lg w-56 p-2 z-50">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Expandable Row 2 Search Bar for Mobile (< md) -->
+        <div id="mobile-search-bar" class="hidden md:hidden px-3 pb-3 border-t border-g-border/50 pt-2 bg-white">
+            <div class="relative">
+                <svg class="w-4 h-4 text-g-gray/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
+                </svg>
+                <input id="search-mobile" type="search" placeholder='Search… or "since april 2023"'
+                    class="w-full bg-[#F3F4F6] focus:bg-white border border-transparent focus:border-g-blue rounded-full pl-9 pr-4 py-2 text-sm text-g-black focus:outline-none transition-colors">
+            </div>
+        </div>
+    </header>
+
+    <!-- Loading state -->
+    <div id="loading" class="flex-1 flex items-center justify-center gap-3 text-g-gray text-sm py-24">
+        <div class="spinner"></div>
+        <span>Loading bookmarks…</span>
+    </div>
+
+    <!-- Mobile Sidebar Drawer Scrim -->
+    <div id="sidebar-scrim" class="hidden fixed inset-0 bg-black/35 z-40 lg:hidden"></div>
+
+    <!-- Main 2-Pane Workspace -->
+    <div id="workspace" class="hidden flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex items-start gap-5">
+
+        <!-- Left Sidebar: Filters, Tags, Tools (Drawer on < lg, Sticky card on lg+) -->
+        <aside id="pane-sidebar"
+            class="fixed lg:sticky lg:top-22 inset-y-0 left-0 z-50 lg:z-auto w-72 lg:w-64 flex-shrink-0 bg-white lg:border lg:border-g-border lg:rounded-[16px] lg:shadow-xs flex flex-col max-h-dvh lg:max-h-[calc(100dvh-7rem)] transform -translate-x-full lg:translate-x-0 transition-transform duration-200 overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-g-border/80 lg:hidden">
+                <span class="text-xs font-semibold uppercase tracking-wider text-g-gray">Tags &amp; Filters</span>
+                <button id="btn-close-sidebar" type="button" class="p-1.5 rounded-full text-g-gray hover:bg-gray-100">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-3.5 space-y-5">
+                <!-- Views -->
+                <div class="space-y-1">
+                    <p class="px-2 text-[11px] font-semibold uppercase tracking-wider text-g-gray mb-1.5">Views</p>
+                    <button id="nav-all" type="button"
+                        class="w-full flex items-center justify-between px-3 py-2 rounded-[10px] text-sm font-semibold bg-blue-50 text-g-blue text-left transition-colors">
+                        <span>All Bookmarks</span>
+                        <span id="nav-all-count" class="text-xs tabular-nums"></span>
+                    </button>
+                    <button id="nav-unread" type="button"
+                        class="w-full flex items-center justify-between px-3 py-2 rounded-[10px] text-sm font-medium text-g-black hover:bg-[#F3F4F6] text-left transition-colors">
+                        <span>Unread</span>
+                    </button>
+                    <button id="nav-archived" type="button"
+                        class="w-full flex items-center justify-between px-3 py-2 rounded-[10px] text-sm font-medium text-g-black hover:bg-[#F3F4F6] text-left transition-colors">
+                        <span>Archived</span>
+                    </button>
+                </div>
+
+                <!-- Tags -->
+                <div>
+                    <div class="flex items-center justify-between px-2 mb-2">
+                        <p class="text-[11px] font-semibold uppercase tracking-wider text-g-gray">Tags</p>
+                        <span id="tags-total" class="text-[11px] text-g-gray"></span>
+                    </div>
+                    <input id="tag-filter-input" type="search" placeholder="Filter tags…"
+                        class="w-full bg-[#F3F4F6] focus:bg-white border border-transparent focus:border-g-blue rounded-full px-3 py-1.5 text-xs mb-2 focus:outline-none">
+                    <div id="tags-list" class="space-y-0.5 max-h-64 overflow-y-auto"></div>
+                </div>
+
+                <!-- Tools -->
+                <div class="border-t border-g-border/80 pt-4 space-y-2">
+                    <p class="px-2 text-[11px] font-semibold uppercase tracking-wider text-g-gray">Tools</p>
+                    <div class="flex items-center gap-1.5 px-1">
+                        <a id="bookmarklet-link" href="#"
+                            class="flex-1 text-center text-xs font-medium bg-blue-50 text-g-blue border border-blue-100 hover:bg-blue-100 px-3 py-1.5 rounded-full transition-colors"
+                            title="Drag to your bookmarks bar">+ d11.me</a>
+                        <button id="btn-copy-bookmarklet" type="button"
+                            class="text-xs font-medium text-g-gray hover:text-g-blue border border-g-border px-2.5 py-1.5 rounded-full"
+                            title="Copy bookmarklet">Copy</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5 px-1 text-xs">
+                        <button id="btn-export-json" type="button"
+                            class="text-center font-medium text-g-gray hover:text-g-blue border border-g-border hover:border-g-blue py-1.5 rounded-full transition-colors">Export</button>
+                        <button id="btn-import-json" type="button"
+                            class="text-center font-medium text-g-gray hover:text-g-blue border border-g-border hover:border-g-blue py-1.5 rounded-full transition-colors">Import</button>
+                        <input id="import-file-input" type="file" accept=".json,application/json" class="hidden">
+                    </div>
+                    <div class="flex flex-wrap gap-x-3 gap-y-1 px-2 pt-1 text-[11px] text-g-gray">
+                        <a href="/import/pinboard" class="hover:text-g-blue hover:underline">Pinboard</a>
+                        <a href="/import/browser" class="hover:text-g-blue hover:underline">Browser</a>
+                        <a href="/analytics" class="hover:text-g-blue hover:underline">Analytics</a>
+                        <a href="/settings" class="hover:text-g-blue hover:underline">Settings</a>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Right Main Column -->
+        <main class="flex-1 min-w-0 space-y-3">
+            <!-- Toolbar -->
+            <div class="bg-white border border-g-border rounded-[16px] px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 shadow-xs">
+                <div class="flex items-center gap-2 flex-wrap min-w-0">
+                    <h2 id="list-heading" class="text-sm font-semibold text-g-black">All Bookmarks</h2>
+                    <span id="list-count" class="text-xs text-g-gray"></span>
+                    <div id="active-filter-chips" class="flex items-center gap-1.5 flex-wrap"></div>
+                </div>
+
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <button id="btn-share-tag" type="button"
+                        class="hidden text-xs font-medium px-2.5 py-1 rounded-full border border-g-blue text-g-blue bg-blue-50/70 hover:bg-g-blue hover:text-white transition-colors">
+                        Share Tag
+                    </button>
+                    <button id="btn-rename-tag" type="button"
+                        class="hidden text-xs font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray hover:border-g-blue hover:text-g-blue transition-colors">
+                        Rename Tag
+                    </button>
+                    <button id="btn-toggle-descs" type="button"
+                        class="text-xs font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray hover:border-g-blue hover:text-g-blue transition-colors">
+                        Expand
+                    </button>
+                    <select id="sort-select" aria-label="Sort bookmarks"
+                        class="text-xs font-medium text-g-gray bg-[#F8F9FA] border border-g-border rounded-full px-3 py-1 focus:outline-none focus:border-g-blue">
+                        <option value="created_at:DESC">Newest</option>
+                        <option value="created_at:ASC">Oldest</option>
+                        <option value="hit_count:DESC">Most Clicked</option>
+                        <option value="last_accessed:DESC">Recently Visited</option>
+                        <option value="title:ASC">Title A–Z</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Bookmarks List -->
+            <div id="bookmarks-list" class="space-y-2.5"></div>
+
+            <!-- Pagination -->
+            <div id="pagination" class="hidden flex items-center justify-center gap-2 pt-2 pb-4"></div>
+        </main>
+    </div>
+
+    <!-- Modal: Add / Edit Bookmark -->
+    <div id="modal-bookmark" class="hidden fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+        <div class="bg-white border border-g-border rounded-t-[24px] sm:rounded-[20px] w-full max-w-lg max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-g-border bg-[#FAFAFA]">
+                <h3 id="bm-modal-title" class="text-base font-semibold text-g-black">Add Bookmark</h3>
+                <button id="btn-close-bm" type="button" class="p-1.5 rounded-full text-g-gray hover:bg-gray-200/70">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <form id="form-bookmark" class="flex-1 overflow-y-auto p-5 space-y-4">
+                <!-- URL -->
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="m-url" class="text-xs font-semibold uppercase tracking-wide text-g-gray">URL *</label>
+                        <button id="btn-fetch-preview" type="button" class="text-xs text-g-blue hover:underline">Fetch info</button>
+                    </div>
+                    <input id="m-url" type="url" required placeholder="https://example.com"
+                        class="w-full border border-g-border rounded-[12px] px-3.5 py-2.5 text-sm focus:outline-none focus:border-g-blue">
+                </div>
+
+                <!-- Slug -->
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="m-slug" class="text-xs font-semibold uppercase tracking-wide text-g-gray">Short Link Slug *</label>
+                        <button id="btn-suggest-slug" type="button" class="text-xs text-g-blue hover:underline">Suggest</button>
+                    </div>
+                    <div class="relative">
+                        <input id="m-slug" type="text" required pattern="[a-z0-9_-]{1,64}" placeholder="e.g. cowboys"
+                            class="w-full border border-g-border rounded-[12px] px-3.5 py-2.5 pr-24 text-sm focus:outline-none focus:border-g-blue">
+                        <span id="slug-status" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium"></span>
+                    </div>
+                    <p class="text-xs text-g-gray mt-1">d11.me/go/<span id="slug-live" class="text-g-blue font-mono">…</span></p>
+                </div>
+
+                <!-- Title -->
+                <div>
+                    <label for="m-title" class="block text-xs font-semibold uppercase tracking-wide text-g-gray mb-1">Title</label>
+                    <input id="m-title" type="text" placeholder="Page title"
+                        class="w-full border border-g-border rounded-[12px] px-3.5 py-2.5 text-sm focus:outline-none focus:border-g-blue">
+                </div>
+
+                <!-- Description + AI Enrich -->
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="m-desc" class="text-xs font-semibold uppercase tracking-wide text-g-gray">Description</label>
+                        <button id="btn-ai-enrich" type="button"
+                            class="inline-flex items-center gap-1 text-xs font-medium text-g-blue hover:text-blue-700 disabled:opacity-40">
+                            <span>✨</span><span id="ai-enrich-label">AI Enrich</span>
+                        </button>
+                    </div>
+                    <textarea id="m-desc" rows="3" placeholder="Notes or summary (Markdown supported)"
+                        class="w-full border border-g-border rounded-[12px] px-3.5 py-2 text-sm resize-none focus:outline-none focus:border-g-blue"></textarea>
+                </div>
+
+                <!-- AI Suggestions Preview -->
+                <div id="m-ai-box" class="hidden rounded-[12px] bg-purple-50/70 border border-purple-200/70 p-3 space-y-2 text-xs">
+                    <p class="font-semibold text-purple-700">✦ AI Suggestions</p>
+                    <p id="m-ai-summary" class="text-purple-900/90 italic"></p>
+                    <div id="m-ai-tags" class="flex flex-wrap gap-1"></div>
+                </div>
+
+                <!-- Tags -->
+                <div>
+                    <label for="m-tag-input" class="block text-xs font-semibold uppercase tracking-wide text-g-gray mb-1">Tags</label>
+                    <div id="m-tags-chips" class="flex flex-wrap gap-1.5 mb-2"></div>
+                    <div class="flex gap-1.5">
+                        <input id="m-tag-input" type="text" list="tags-datalist" placeholder="Type tag and press Enter"
+                            class="flex-1 border border-g-border rounded-full px-3.5 py-2 text-xs focus:outline-none focus:border-g-blue">
+                        <button id="btn-add-tag" type="button"
+                            class="text-xs font-medium border border-g-border hover:border-g-blue px-3.5 py-2 rounded-full">Add</button>
+                    </div>
+                    <datalist id="tags-datalist"></datalist>
+                </div>
+
+                <!-- Visibility + Expiry -->
+                <div class="grid grid-cols-2 gap-3 items-end">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wide text-g-gray mb-1">Visibility</label>
+                        <button id="btn-toggle-public" type="button"
+                            class="w-full py-2 px-3 rounded-[12px] border text-xs font-semibold transition-colors">
+                            Public
+                        </button>
+                    </div>
+                    <div>
+                        <label for="m-expires" class="block text-xs font-semibold uppercase tracking-wide text-g-gray mb-1">Expires (optional)</label>
+                        <input id="m-expires" type="date"
+                            class="w-full border border-g-border rounded-[12px] px-3 py-2 text-xs focus:outline-none focus:border-g-blue">
+                    </div>
+                </div>
+
+                <p id="m-form-error" class="hidden text-xs text-red-500"></p>
+
+                <div class="flex justify-end gap-2 pt-2 border-t border-g-border">
+                    <button id="btn-cancel-bm" type="button"
+                        class="text-xs font-medium text-g-gray px-4 py-2.5 rounded-full border border-g-border hover:bg-gray-50">Cancel</button>
+                    <button id="btn-submit-bm" type="submit"
+                        class="text-xs font-semibold bg-g-blue hover:bg-blue-600 disabled:opacity-50 text-white px-6 py-2.5 rounded-full transition-colors">
+                        Save Bookmark
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Full-Text Viewer -->
+    <div id="modal-fulltext" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-white border border-g-border rounded-[20px] w-full max-w-3xl max-h-[85dvh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-g-border bg-[#FAFAFA]">
+                <h3 id="ft-title" class="text-sm font-semibold text-g-black truncate">Full Text</h3>
+                <button id="btn-close-ft" type="button" class="p-1.5 rounded-full text-g-gray hover:bg-gray-200/70">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div id="ft-body" class="flex-1 overflow-y-auto p-5 text-sm text-g-black whitespace-pre-wrap leading-relaxed"></div>
+        </div>
+    </div>
+
+    <!-- Modal: Share Tag -->
+    <div id="modal-share-tag" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+        <div class="bg-white border border-g-border rounded-[20px] w-full max-w-md p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-semibold text-g-black">Share Tag <span id="share-tag-name" class="text-g-blue"></span></h3>
+                <button id="btn-close-share-tag" type="button" class="p-1 rounded-full text-g-gray hover:bg-gray-100">✕</button>
+            </div>
+            <p class="text-xs text-g-gray leading-relaxed">Sharing creates a public read-only page of your public bookmarks with this tag.</p>
+            <div id="share-tag-body" class="space-y-3"></div>
+        </div>
+    </div>
+
+    <!-- Modal: Rename / Merge Tag -->
+    <div id="modal-rename-tag" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+        <div class="bg-white border border-g-border rounded-[20px] w-full max-w-sm p-6 shadow-xl space-y-4">
+            <h3 class="text-base font-semibold text-g-black">Rename Tag <span id="rename-tag-old" class="text-g-blue"></span></h3>
+            <form id="form-rename-tag" class="space-y-3">
+                <input id="rename-tag-input" type="text" required placeholder="New tag name"
+                    class="w-full border border-g-border rounded-[12px] px-3.5 py-2.5 text-sm focus:outline-none focus:border-g-blue">
+                <p id="rename-tag-warn" class="hidden text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[10px] px-3 py-2"></p>
+                <p id="rename-tag-error" class="hidden text-xs text-red-500"></p>
+                <div class="flex justify-end gap-2">
+                    <button id="btn-cancel-rename-tag" type="button"
+                        class="text-xs font-medium text-g-gray px-4 py-2 rounded-full border border-g-border">Cancel</button>
+                    <button type="submit"
+                        class="text-xs font-semibold bg-g-blue hover:bg-blue-600 text-white px-5 py-2 rounded-full">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Mobile Action Sheet -->
+    <div id="action-sheet-scrim" class="hidden fixed inset-0 z-50 bg-black/35 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-xs rounded-t-[24px] sm:rounded-[20px] border border-g-border shadow-xl overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-g-border flex items-center justify-between gap-2">
+                <p id="action-sheet-title" class="text-sm font-semibold text-g-black truncate"></p>
+                <button id="btn-close-sheet" type="button" class="p-1 rounded-full text-g-gray hover:bg-gray-100">✕</button>
+            </div>
+            <div id="action-sheet-list" class="py-1.5 divide-y divide-g-border/50"></div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast"
+        class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] bg-g-black text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg">
+    </div>
+
+</body>
+
+</html>

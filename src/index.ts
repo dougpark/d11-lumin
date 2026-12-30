@@ -37,8 +37,6 @@ import {
   verifyAttachmentDownloadToken,
 } from './utils/attachmentTokens.ts'
 // @ts-expect-error — text module loaded by Wrangler rule
-import appHtml from './client/app.html'
-// @ts-expect-error — text module loaded by Wrangler rule
 import landingHtml from './client/landing.html'
 // @ts-expect-error — text module loaded by Wrangler rule
 import stationHtml from './client/station.html'
@@ -1870,8 +1868,21 @@ app.delete('/api/admin/tokens/:id', authMiddleware, async (c) => {
   return c.json({ ok: true, id: tokenId })
 })
 
-// ─── Front-end HTML (single SPA served for all UI routes) ────────────────────
-const appHeader = renderHeader({ activePage: 'app', pageTitle: 'Bookmarks', searchPlaceholder: 'Search… or “since april 2023”', navTopTitle: 'Clear filters', showAdd: true, dropdownItems: 'full', showMobileFooter: false })
+// ─── Front-end HTML (Vite-built pages + legacy SPA routes) ──────────────────
+const serveBuiltPage = async (c: Context<{ Bindings: Env; Variables: Variables }>) => {
+  const res = await c.env.ASSETS.fetch(c.req.raw)
+  return new Response(res.body, res)
+}
+const serveBuiltPageAs = (assetPath: string) => async (c: Context<{ Bindings: Env; Variables: Variables }>) => {
+  const url = new URL(c.req.url)
+  // Cloudflare ASSETS canonicalizes *.html with a redirect to the extensionless path;
+  // fetch the extensionless path directly so ASSETS returns 200 OK with no redirect loop.
+  url.pathname = assetPath.replace(/\.html$/, '')
+  const res = await c.env.ASSETS.fetch(new Request(url.toString(), { method: 'GET', headers: c.req.raw.headers }))
+  return new Response(res.body, res)
+}
+const serveAppPage = serveBuiltPageAs('/app')
+
 const exploreNavSlot = `<div class="hidden sm:flex items-center rounded-full border border-g-border bg-[#F8F9FA] p-0.5 gap-0.5 flex-shrink-0"><button id="btn-mine" onclick="setMode('personal')" class="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full transition-colors">Mine</button><button id="btn-all" onclick="setMode('community')" class="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full transition-colors">All</button></div>`
 const exploreHeader = renderHeader({ activePage: 'explore', pageTitle: 'Explore', searchPlaceholder: 'Filter tags', navTopTitle: 'Top tags', showAdd: false, dropdownItems: 'compact', showMobileFooter: true, navSlot: exploreNavSlot })
 const hexploreHeader = renderHeader({ activePage: 'explore', pageTitle: 'HExplore', searchPlaceholder: 'Filter tags', navTopTitle: 'Top tags', showAdd: false, dropdownItems: 'compact', showMobileFooter: true, navSlot: exploreNavSlot })
@@ -1886,10 +1897,11 @@ app.get('/', (c) => {
   const hasAuthCookie = !!getCookie(c, SESSION_COOKIE)
   const hasQuery = Object.keys(c.req.query()).length > 0
   if (!hasAuthCookie && !hasQuery) return c.html(landingHtml as string)
-  return c.html((appHtml as string).replace('%%HEADER%%', appHeader))
+  return serveAppPage(c)
 })
 app.get('/landing', (c) => c.html(landingHtml as string))
-app.get('/add', (c) => c.html((appHtml as string).replace('%%HEADER%%', appHeader)))
+app.get('/add', serveAppPage)
+app.get('/app', serveAppPage)
 app.get('/v/:dashboardTag', (c) => c.html(stationHtml as string))
 app.get('/e', (c) => c.html((exploreHtml as string).replace('%%HEADER%%', exploreHeader)))
 app.get('/e/:dashboardTag', (c) => c.html((exploreHtml as string).replace('%%HEADER%%', exploreHeader)))
@@ -2120,19 +2132,8 @@ app.get('/rss.xml', async (c) => {
   c.header('Cache-Control', 'public, max-age=3600, s-maxage=3600')
   return c.body(rssXml)
 })
-// Vite-built pages (web/ → dist/). Re-wrap so the header middleware can mutate the response.
-const serveBuiltPage = async (c: Context<{ Bindings: Env; Variables: Variables }>) => {
-  const res = await c.env.ASSETS.fetch(c.req.raw)
-  return new Response(res.body, res)
-}
-const serveBuiltPageAs = (assetPath: string) => async (c: Context<{ Bindings: Env; Variables: Variables }>) => {
-  const url = new URL(c.req.url)
-  url.pathname = assetPath
-  const res = await c.env.ASSETS.fetch(new Request(url.toString(), c.req.raw))
-  return new Response(res.body, res)
-}
 app.get('/login', serveBuiltPage)
-app.get('/auth/verify', serveBuiltPageAs('/verify.html'))
+app.get('/auth/verify', serveBuiltPageAs('/verify'))
 app.get('/verify', serveBuiltPage)
 app.get('/notes', serveBuiltPage)
 app.get('/chat', serveBuiltPage)
