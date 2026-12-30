@@ -311,23 +311,41 @@
         return btn
     }
 
+    function toolbarSvg(paths) {
+        return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`
+    }
+
+    const TOOLBAR_ICONS = {
+        bold: toolbarSvg('<path d="M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/><path d="M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/>'),
+        italic: toolbarSvg('<line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/>'),
+        code: toolbarSvg('<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>'),
+        heading: toolbarSvg('<path d="M6 4v16"/><path d="M18 4v16"/><path d="M6 12h12"/>'),
+        bulletList: toolbarSvg('<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>'),
+        checklist: toolbarSvg('<rect x="3" y="5" width="6" height="6" rx="1"/><path d="m4.5 8 1 1 2-2"/><path d="M13 8h8"/><rect x="3" y="13" width="6" height="6" rx="1"/><path d="M13 16h8"/>'),
+        link: toolbarSvg('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'),
+        table: toolbarSvg('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/>'),
+        undo: toolbarSvg('<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>'),
+        redo: toolbarSvg('<path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/>'),
+    }
+
     function buildToolbar({ undo, redo }) {
         const toolbar = document.createElement('div')
         toolbar.className = 'editor-toolbar'
 
         const buttons = [
-            buildToolbarButton({ label: '<b>B</b>', title: 'Bold (Cmd-B)', onClick: (v) => wrapSelectionWithMarker(v, '**') }),
-            buildToolbarButton({ label: '<i>I</i>', title: 'Italic (Cmd-I)', onClick: (v) => wrapSelectionWithMarker(v, '*') }),
+            buildToolbarButton({ label: TOOLBAR_ICONS.bold, title: 'Bold (Cmd-B)', onClick: (v) => wrapSelectionWithMarker(v, '**') }),
+            buildToolbarButton({ label: TOOLBAR_ICONS.italic, title: 'Italic (Cmd-I)', onClick: (v) => wrapSelectionWithMarker(v, '*') }),
+            buildToolbarButton({ label: TOOLBAR_ICONS.code, title: 'Inline code (Shift-Cmd-K)', onClick: (v) => wrapSelectionWithMarker(v, '`') }),
             buildToolbarSeparator(),
-            buildToolbarButton({ label: 'H', title: 'Heading', onClick: (v) => applyFixedHeadingLevel(v, 2) }),
-            buildToolbarButton({ label: '&bull;', title: 'Bullet list', onClick: (v) => insertLinePrefix(v, '- ') }),
-            buildToolbarButton({ label: '&#9745;', title: 'Toggle checklist (Shift-Cmd-L)', onClick: (v) => applyChecklistCycleOnCurrentLine(v) }),
+            buildToolbarButton({ label: TOOLBAR_ICONS.heading, title: 'Heading', onClick: (v) => applyFixedHeadingLevel(v, 2) }),
+            buildToolbarButton({ label: TOOLBAR_ICONS.bulletList, title: 'Bullet list', onClick: (v) => insertLinePrefix(v, '- ') }),
+            buildToolbarButton({ label: TOOLBAR_ICONS.checklist, title: 'Toggle checklist (Shift-Cmd-L)', onClick: (v) => applyChecklistCycleOnCurrentLine(v) }),
             buildToolbarSeparator(),
-            buildToolbarButton({ label: '&#128279;', title: 'Insert link (Cmd-K)', onClick: (v) => insertMarkdownLinkCM6(v) }),
-            buildToolbarButton({ label: '&#9638;', title: 'Insert table', onClick: (v) => insertTableScaffold(v) }),
+            buildToolbarButton({ label: TOOLBAR_ICONS.link, title: 'Insert link (Cmd-K)', onClick: (v) => insertMarkdownLinkCM6(v) }),
+            buildToolbarButton({ label: TOOLBAR_ICONS.table, title: 'Insert table', onClick: (v) => insertTableScaffold(v) }),
             buildToolbarSeparator(),
-            buildToolbarButton({ label: '&#8630;', title: 'Undo', onClick: (v) => undo(v) }),
-            buildToolbarButton({ label: '&#8631;', title: 'Redo', onClick: (v) => redo(v) }),
+            buildToolbarButton({ label: TOOLBAR_ICONS.undo, title: 'Undo', onClick: (v) => undo(v) }),
+            buildToolbarButton({ label: TOOLBAR_ICONS.redo, title: 'Redo', onClick: (v) => redo(v) }),
         ]
         for (const button of buttons) toolbar.appendChild(button)
         return toolbar

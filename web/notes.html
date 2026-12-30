@@ -16,6 +16,56 @@
     <script src="/notes/notes-editor.js"></script>
     <script type="module" src="./notes.ts"></script>
     <style>
+        /* CodeMirror 6 wrapper + Gemini-Modern markdown toolbar */
+        .note-cm6-editor-wrap {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .editor-toolbar {
+            flex-shrink: 0;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.375rem 0 0.625rem;
+            margin-bottom: 0.5rem;
+            border-bottom: 1px solid #E3E3E3;
+        }
+
+        .editor-toolbar button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 2rem;
+            height: 2rem;
+            border-radius: 0.5rem;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #474747;
+            transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+        }
+
+        .editor-toolbar button:hover {
+            background-color: rgba(66, 133, 244, 0.1);
+            color: #4285F4;
+        }
+
+        .editor-toolbar button:active {
+            background-color: rgba(66, 133, 244, 0.18);
+        }
+
+        .editor-toolbar .separator {
+            display: inline-block;
+            width: 1px;
+            height: 1.125rem;
+            margin: 0 0.25rem;
+            background-color: #E3E3E3;
+        }
+
         /* CodeMirror 6 container inside the Gemini-Modern editor pane */
         .note-cm6-editor {
             flex: 1 1 auto;
