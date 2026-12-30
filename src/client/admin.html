@@ -247,6 +247,19 @@
                     load: async () => adminData,
                 },
                 {
+                    id: 'last-seen',
+                    label: 'Last Seen',
+                    group: 'Admin',
+                    subtitle: 'Most recently active users, sorted by last seen.',
+                    load: async () => {
+                        const res = await fetch('/api/admin/last-seen')
+                        if (!res.ok) return { users: [] }
+                        const data = await res.json()
+                        window.adminLastSeenCache = data.users || []
+                        return { users: window.adminLastSeenCache }
+                    },
+                },
+                {
                     id: 'invite-codes',
                     label: 'Invite Codes',
                     group: 'Admin',
@@ -458,9 +471,26 @@
             const ftFailPct = ftTotal > 0 ? ((ftFailed / ftTotal) * 100).toFixed(1) : '0.0'
             const ftShort = bm.ft_short ?? 0
             const tags = data?.top_tags ?? []
+            const au = data?.active_users || { h24: 0, d7: 0, d30: 0, d90: 0 }
 
             return `
                 <section class="space-y-4">
+
+                    <button type="button" onclick="setActiveSection('last-seen')"
+                        class="w-full rounded-[18px] border border-g-border bg-white hover:border-g-blue px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-left transition-colors">
+                        <div class="flex items-center gap-3">
+                            <span class="w-9 h-9 rounded-[12px] bg-blue-50 text-g-blue flex items-center justify-center flex-shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M3 12h4l2.5-7 5 14 2.5-7H21" />
+                                </svg>
+                            </span>
+                            <span class="text-sm font-semibold text-g-black">Active users</span>
+                        </div>
+                        <span class="text-sm font-semibold text-g-black tabular-nums">
+                            24h: ${fmt(au.h24 ?? 0)} <span class="text-g-border mx-1">|</span> 7d: ${fmt(au.d7 ?? 0)} <span class="text-g-border mx-1">|</span> 30d: ${fmt(au.d30 ?? 0)} <span class="text-g-border mx-1">|</span> 90d: ${fmt(au.d90 ?? 0)}
+                        </span>
+                    </button>
 
                     <div class="rounded-[18px] border border-g-border bg-white p-5">
                         <p class="text-xs uppercase tracking-[0.22em] text-g-gray">Site</p>
@@ -923,8 +953,65 @@
             `
         }
 
+        function renderLastSeenRows(users, query) {
+            const q = (query || '').trim().toLowerCase()
+            const filtered = q
+                ? users.filter((u) =>
+                    (u.full_name || '').toLowerCase().includes(q)
+                    || (u.email || '').toLowerCase().includes(q)
+                    || (u.slug_prefix || '').toLowerCase().includes(q))
+                : users
+
+            if (!filtered.length) {
+                return '<p class="px-5 py-6 text-sm text-g-gray text-center">No matching users.</p>'
+            }
+
+            return filtered.map((u) => {
+                const name = u.full_name || ('@' + u.slug_prefix)
+                const secondary = u.email || ('@' + u.slug_prefix)
+                const seen = u.last_seen_at ? new Date(u.last_seen_at).toLocaleString() : 'Never'
+                return `
+                    <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <div class="min-w-0 truncate">
+                            <span class="font-semibold text-g-black">${escHtml(name)}</span>
+                            <span class="text-g-gray"> · ${escHtml(secondary)}</span>
+                        </div>
+                        <span class="text-xs text-g-gray tabular-nums flex-shrink-0">${escHtml(seen)}</span>
+                    </div>`
+            }).join('')
+        }
+
+        function filterLastSeenList(value) {
+            const host = qs('#last-seen-list')
+            if (!host) return
+            host.innerHTML = renderLastSeenRows(window.adminLastSeenCache || [], value)
+        }
+
+        function renderLastSeenSection(data) {
+            const users = data?.users || []
+            return `
+                <section class="space-y-4">
+                    <div class="relative">
+                        <svg class="w-4 h-4 text-g-gray/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                            fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
+                        </svg>
+                        <input id="last-seen-search" type="search" placeholder="Search by name or email..."
+                            oninput="filterLastSeenList(this.value)"
+                            class="w-full bg-white border border-g-border rounded-[12px] pl-10 pr-4 py-2.5 text-sm text-g-black focus:outline-none focus:border-g-blue transition-colors">
+                    </div>
+
+                    <div id="last-seen-list" class="rounded-[18px] border border-g-border bg-white divide-y divide-g-border/70 overflow-hidden">
+                        ${renderLastSeenRows(users, '')}
+                    </div>
+                </section>
+            `
+        }
+
         function renderSectionContent(sectionId, data) {
             if (sectionId === 'stats') return renderStatsSection(data)
+            if (sectionId === 'last-seen') return renderLastSeenSection(data)
             if (sectionId === 'invite-codes') return renderInviteCodesSection(data)
             if (sectionId === 'rss-feeds') return renderRssFeedsSection(data)
             if (sectionId === 'revoke-api-tokens') return renderRevokeApiTokensSection(data)

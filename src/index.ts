@@ -1418,9 +1418,11 @@ function requireAdmin(c: Parameters<typeof authMiddleware>[0]): Response | null 
 app.get('/api/admin/stats', authMiddleware, async (c) => {
   const deny = requireAdmin(c)
   if (deny) return deny
-  const now = new Date().toISOString()
+  const nowMs = Date.now()
+  const now = new Date(nowMs).toISOString()
+  const dayMs = 24 * 60 * 60_000
 
-  const [bm, users, tokens, feeds, rssItems, bmPublic, bmAi, bm7d, bm30d, topTags, ftCompleted, ftFailed, ftShort] =
+  const [bm, users, tokens, feeds, rssItems, bmPublic, bmAi, bm7d, bm30d, topTags, ftCompleted, ftFailed, ftShort, activeUsers] =
     await c.env.DB.batch([
       c.env.DB.prepare('SELECT COUNT(*) AS cnt FROM bookmarks'),
       c.env.DB.prepare('SELECT COUNT(*) AS cnt FROM users'),
@@ -1435,6 +1437,14 @@ app.get('/api/admin/stats', authMiddleware, async (c) => {
       c.env.DB.prepare("SELECT COUNT(*) AS cnt FROM bookmarks WHERE full_text_status = 'completed'"),
       c.env.DB.prepare("SELECT COUNT(*) AS cnt FROM bookmarks WHERE full_text_status = 'fetch_failed'"),
       c.env.DB.prepare("SELECT COUNT(*) AS cnt FROM bookmarks WHERE full_text_status = 'completed' AND length(full_text) < 500"),
+      c.env.DB.prepare(
+        `SELECT
+           COUNT(DISTINCT CASE WHEN last_seen_at >= ? THEN user_id END) AS h24,
+           COUNT(DISTINCT CASE WHEN last_seen_at >= ? THEN user_id END) AS d7,
+           COUNT(DISTINCT CASE WHEN last_seen_at >= ? THEN user_id END) AS d30,
+           COUNT(DISTINCT CASE WHEN last_seen_at >= ? THEN user_id END) AS d90
+         FROM sessions`
+      ).bind(nowMs - dayMs, nowMs - 7 * dayMs, nowMs - 30 * dayMs, nowMs - 90 * dayMs),
     ])
 
   // Tally tag frequencies from all bookmarks
@@ -1464,6 +1474,12 @@ app.get('/api/admin/stats', authMiddleware, async (c) => {
   const ftCompletedRow = ftCompleted.results[0] as { cnt: number }
   const ftFailedRow = ftFailed.results[0] as { cnt: number }
   const ftShortRow = ftShort.results[0] as { cnt: number }
+  const activeRow = (activeUsers.results[0] as { h24: number; d7: number; d30: number; d90: number } | undefined) ?? {
+    h24: 0,
+    d7: 0,
+    d30: 0,
+    d90: 0,
+  }
 
   return c.json({
     bookmarks: {
@@ -1478,11 +1494,35 @@ app.get('/api/admin/stats', authMiddleware, async (c) => {
       ft_short: ftShortRow.cnt,
     },
     users: usrRow.cnt,
+    active_users: activeRow,
     api_tokens: tokRow.cnt,
     rss_feeds: { total: feedRow.total, active: feedRow.active },
     rss_items: rssRow.cnt,
     top_tags: top10Tags,
   })
+})
+
+// GET /api/admin/last-seen — most recently active users sorted by session last_seen_at (admin only)
+app.get('/api/admin/last-seen', authMiddleware, async (c) => {
+  const deny = requireAdmin(c)
+  if (deny) return deny
+
+  const { results } = await c.env.DB.prepare(
+    `SELECT u.id, u.slug_prefix, u.full_name, u.email,
+            MAX(s.last_seen_at) AS last_seen_at
+     FROM users u
+     LEFT JOIN sessions s ON s.user_id = u.id
+     GROUP BY u.id
+     ORDER BY last_seen_at IS NULL ASC, last_seen_at DESC, u.id ASC`
+  ).all<{
+    id: number
+    slug_prefix: string
+    full_name: string | null
+    email: string | null
+    last_seen_at: number | null
+  }>()
+
+  return c.json({ users: results })
 })
 
 // GET /api/admin/users — list all users with per-user bookmark stats (admin only)
