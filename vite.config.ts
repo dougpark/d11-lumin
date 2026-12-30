@@ -8,6 +8,7 @@ const r = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 const pages = {
     health: r('./web/health.html'),
     food: r('./web/food.html'),
+    notes: r('./web/notes.html'),
     login: r('./web/login.html'),
     verify: r('./web/verify.html'),
 }

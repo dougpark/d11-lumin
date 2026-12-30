@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notes — Lumin</title>
+    <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="/vendor/github-markdown.min.css">
+    <script src="/vendor/suite-menu.js"></script>
+    <script src="/notes/notes-editor.js"></script>
+    <script type="module" src="./notes.ts"></script>
+    <style>
+        /* CodeMirror 6 container inside the Gemini-Modern editor pane */
+        .note-cm6-editor {
+            flex: 1 1 auto;
+            min-height: 260px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .note-cm6-editor .cm-editor {
+            flex: 1 1 auto;
+            height: 100%;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.9375rem;
+            line-height: 1.65;
+            color: #1F1F1F;
+            background: transparent;
+        }
+
+        .note-cm6-editor .cm-editor.cm-focused {
+            outline: none;
+        }
+
+        .note-cm6-editor .cm-scroller {
+            overflow: auto;
+            padding: 0.25rem 0 2rem;
+            font-family: inherit;
+        }
+
+        .note-cm6-editor .cm-content {
+            padding: 0;
+            caret-color: #4285F4;
+        }
+
+        .note-cm6-editor .cm-line {
+            padding: 0;
+        }
+
+        .markdown-body {
+            background: transparent !important;
+            color: #1F1F1F !important;
+            font-family: Inter, Roboto, sans-serif !important;
+            font-size: 0.95rem !important;
+            line-height: 1.7 !important;
+        }
+
+        .markdown-body img {
+            border-radius: 10px;
+            max-height: 460px;
+        }
+    </style>
+</head>
+
+<body class="bg-[#F0F2F5] font-sans text-g-black antialiased h-dvh overflow-hidden flex flex-col">
+
+    <!-- Unified Sticky Lumin Header (matches /health and /food) -->
+    <header class="flex-shrink-0 z-40 bg-white/95 backdrop-blur-md border-b border-g-border">
+        <div class="h-16 px-3 sm:px-5 flex items-center gap-2 sm:gap-3">
+            <!-- Mobile/tablet folders drawer button -->
+            <button id="btn-mobile-folders" type="button"
+                class="lg:hidden p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                title="Folders" aria-label="Open folders">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
+                </svg>
+            </button>
+
+            <!-- Desktop sidebar toggles -->
+            <div class="hidden lg:flex items-center gap-1">
+                <button id="btn-toggle-folders" type="button"
+                    class="p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                    title="Toggle folders sidebar" aria-label="Toggle folders sidebar">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6h16M4 12h10M4 18h16" />
+                    </svg>
+                </button>
+                <button id="btn-toggle-focus" type="button"
+                    class="p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                    title="Toggle focus mode (hide sidebars)" aria-label="Toggle focus mode">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Brand -->
+            <a href="/start" class="flex-shrink-0">
+                <img src="/lumin_navbar_650.jpeg" alt="Lumin" class="h-8 w-auto">
+            </a>
+            <div class="min-w-0 hidden sm:block">
+                <h1 class="text-base font-semibold text-g-black leading-tight truncate">Notes</h1>
+                <p id="header-user-name" class="text-xs text-g-gray truncate">Loading…</p>
+            </div>
+
+            <!-- Search bar -->
+            <div class="flex-1 max-w-md mx-auto relative">
+                <svg class="w-4 h-4 text-g-gray/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
+                </svg>
+                <input id="notes-search" type="search" placeholder="Search notes…"
+                    class="w-full bg-[#F3F4F6] focus:bg-white border border-transparent focus:border-g-blue rounded-full pl-9 pr-4 py-1.5 text-sm text-g-black focus:outline-none transition-colors">
+            </div>
+
+            <!-- New note CTA -->
+            <button id="btn-new-note" type="button"
+                class="flex-shrink-0 inline-flex items-center gap-1.5 bg-g-blue hover:bg-blue-600 text-white text-xs sm:text-sm font-medium px-3.5 sm:px-4 py-2 rounded-full transition-colors shadow-xs">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
+                <span class="hidden sm:inline">New Note</span>
+            </button>
+
+            <!-- Suite menu -->
+            <div class="relative flex-shrink-0">
+                <button id="btn-suite-menu" type="button"
+                    class="p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                    aria-label="Open suite navigation" title="Suite navigation" aria-expanded="false">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                    </svg>
+                </button>
+                <div id="suite-menu"
+                    class="hidden absolute right-0 top-10 bg-white border border-g-border rounded-[12px] shadow-lg w-56 p-2 z-50">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Loading state -->
+    <div id="loading" class="flex-1 flex items-center justify-center gap-3 text-g-gray text-sm">
+        <div class="spinner"></div>
+        <span>Loading notes…</span>
+    </div>
+
+    <!-- Mobile / Tablet Folders Drawer Scrim -->
+    <div id="folders-scrim" class="hidden fixed inset-0 bg-black/30 z-40 lg:hidden"></div>
+
+    <!-- 3-Pane Workspace -->
+    <div id="workspace" class="hidden flex-1 min-h-0 flex overflow-hidden relative">
+
+        <!-- PANE 1: Folders Sidebar (fixed drawer on < lg, collapsible pane on lg+) -->
+        <aside id="pane-folders"
+            class="fixed lg:static inset-y-0 left-0 z-50 lg:z-auto w-64 lg:w-56 flex-shrink-0 bg-white border-r border-g-border flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-g-border/70">
+                <span class="text-xs font-semibold uppercase tracking-wider text-g-gray">Folders</span>
+                <div class="flex items-center gap-1">
+                    <button id="btn-new-folder" type="button"
+                        class="text-xs font-medium text-g-blue hover:bg-blue-50 px-2 py-1 rounded-full transition-colors">
+                        + New
+                    </button>
+                    <button id="btn-close-folders" type="button"
+                        class="lg:hidden p-1 rounded-full text-g-gray hover:bg-gray-100" aria-label="Close folders">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <nav id="folders-list" class="flex-1 overflow-y-auto p-2.5 space-y-1"></nav>
+        </aside>
+
+        <!-- PANE 2: Notes List -->
+        <section id="pane-list"
+            class="w-full md:w-80 lg:w-80 flex-shrink-0 bg-[#F8F9FA] border-r border-g-border flex flex-col min-h-0">
+            <div class="flex-shrink-0 px-4 py-3 bg-white border-b border-g-border/70 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <h2 id="list-folder-title" class="text-sm font-semibold text-g-black truncate">All Notes</h2>
+                    <p id="list-count" class="text-xs text-g-gray">0 notes</p>
+                </div>
+                <div id="list-filter-pills" class="flex items-center gap-1 flex-shrink-0">
+                    <button type="button" data-filter="all"
+                        class="list-filter-btn text-[11px] font-medium px-2.5 py-1 rounded-full border border-g-blue text-g-blue bg-blue-50/70">All</button>
+                    <button type="button" data-filter="pinned"
+                        class="list-filter-btn text-[11px] font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray bg-white hover:border-g-blue">Pinned</button>
+                    <button id="filter-blog-btn" type="button" data-filter="blog"
+                        class="hidden list-filter-btn text-[11px] font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray bg-white hover:border-g-blue">Blog</button>
+                </div>
+            </div>
+
+            <div id="notes-list" class="flex-1 overflow-y-auto p-2.5 space-y-2"></div>
+        </section>
+
+        <!-- PANE 3: Editor -->
+        <main id="pane-editor" class="hidden md:flex flex-1 min-w-0 flex-col bg-[#F0F2F5] min-h-0">
+            <!-- Empty state -->
+            <div id="editor-empty"
+                class="flex-1 flex flex-col items-center justify-center text-center px-6 text-g-gray">
+                <div class="w-12 h-12 rounded-2xl bg-white border border-g-border flex items-center justify-center mb-3 text-g-blue">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"
+                            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                </div>
+                <p class="text-sm font-semibold text-g-black">Select a note to start editing</p>
+                <p class="text-xs text-g-gray mt-1">Or create a new note in the current folder.</p>
+                <button id="btn-empty-new-note" type="button"
+                    class="mt-4 bg-g-blue hover:bg-blue-600 text-white text-xs font-medium px-4 py-2 rounded-full transition-colors">
+                    + New Note
+                </button>
+            </div>
+
+            <!-- Active note editor -->
+            <div id="editor-active" class="hidden flex-1 min-h-0 flex flex-col p-2.5 sm:p-4">
+                <div class="flex-1 min-h-0 bg-white border border-g-border rounded-[16px] flex flex-col overflow-hidden shadow-xs">
+
+                    <!-- Editor Toolbar -->
+                    <div class="flex-shrink-0 px-3 sm:px-5 py-2.5 border-b border-g-border flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <button id="btn-mobile-back" type="button"
+                                class="md:hidden inline-flex items-center gap-1 text-xs font-medium text-g-blue px-2 py-1 rounded-full hover:bg-blue-50">
+                                ← Notes
+                            </button>
+
+                            <select id="editor-folder-select" title="Move to folder"
+                                class="text-xs font-medium text-g-gray bg-[#F8F9FA] border border-g-border rounded-full px-3 py-1 focus:outline-none focus:border-g-blue">
+                            </select>
+
+                            <!-- Edit / Preview toggle -->
+                            <div class="inline-flex rounded-full bg-[#F3F4F6] p-0.5 text-xs">
+                                <button id="btn-mode-edit" type="button"
+                                    class="px-3 py-1 rounded-full font-medium bg-white text-g-black shadow-xs transition-colors">
+                                    Edit
+                                </button>
+                                <button id="btn-mode-preview" type="button"
+                                    class="px-3 py-1 rounded-full font-medium text-g-gray hover:text-g-black transition-colors">
+                                    Preview
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span id="save-indicator" class="save-indicator text-xs text-g-gray mr-1">Saved</span>
+                            <span id="word-count" class="hidden sm:inline text-xs text-g-gray/80 mr-1">0 words</span>
+
+                            <button id="btn-pin-note" type="button"
+                                class="text-xs font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray hover:border-g-blue hover:text-g-blue transition-colors"
+                                title="Pin / Unpin note">
+                                Pin
+                            </button>
+                            <button id="btn-toggle-attachments" type="button"
+                                class="text-xs font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray hover:border-g-blue hover:text-g-blue transition-colors">
+                                Files <span id="attachments-badge" class="ml-0.5 text-[11px]">0</span>
+                            </button>
+                            <button id="btn-toggle-blog" type="button"
+                                class="hidden text-xs font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray hover:border-g-blue hover:text-g-blue transition-colors">
+                                Blog
+                            </button>
+                            <button id="btn-archive-note" type="button"
+                                class="text-xs font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray hover:border-amber-400 hover:text-amber-700 transition-colors">
+                                Archive
+                            </button>
+                            <button id="btn-delete-note" type="button"
+                                class="hidden text-xs font-medium px-2.5 py-1 rounded-full border border-red-200 text-red-500 hover:bg-red-50 transition-colors">
+                                Delete
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Collapsible Attachments Panel -->
+                    <div id="panel-attachments" class="hidden flex-shrink-0 px-4 sm:px-6 py-3 bg-[#FAFAFA] border-b border-g-border space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-g-gray">Attachments</span>
+                            <div class="flex items-center gap-2">
+                                <input id="attachment-file-input" type="file" class="hidden" multiple>
+                                <button id="btn-upload-attachment" type="button"
+                                    class="text-xs font-medium bg-white border border-g-border hover:border-g-blue text-g-black px-3 py-1 rounded-full transition-colors">
+                                    Upload file
+                                </button>
+                                <button id="btn-attach-drive" type="button"
+                                    class="text-xs font-medium bg-white border border-g-border hover:border-g-blue text-g-black px-3 py-1 rounded-full transition-colors">
+                                    Attach from Drive
+                                </button>
+                            </div>
+                        </div>
+                        <p id="attachment-upload-status" class="hidden text-xs text-g-blue"></p>
+                        <div id="attachments-list" class="space-y-1.5 max-h-44 overflow-y-auto"></div>
+                    </div>
+
+                    <!-- Collapsible Blog Publishing Panel (Admin-only) -->
+                    <div id="panel-blog" class="hidden flex-shrink-0 px-4 sm:px-6 py-3.5 bg-[#FAFAFA] border-b border-g-border space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-g-gray">Blog Publishing</span>
+                                <span id="blog-status-pill" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 text-g-gray">Not a blog post</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <a id="blog-view-link" href="#" target="_blank" rel="noopener noreferrer"
+                                    class="hidden text-xs font-medium text-g-blue hover:underline">View post ↗</a>
+                                <button id="btn-blog-toggle-draft" type="button"
+                                    class="text-xs font-medium bg-white border border-g-border hover:border-g-blue px-3 py-1 rounded-full transition-colors">
+                                    Mark as blog draft
+                                </button>
+                                <button id="btn-blog-toggle-publish" type="button"
+                                    class="text-xs font-medium bg-g-blue hover:bg-blue-600 text-white px-3 py-1 rounded-full transition-colors">
+                                    Publish
+                                </button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                            <div>
+                                <label class="block text-[11px] font-medium text-g-gray mb-1">Slug</label>
+                                <input id="blog-slug" type="text" placeholder="auto-generated-from-title"
+                                    class="w-full bg-white border border-g-border rounded-[10px] px-3 py-1.5 text-xs focus:outline-none focus:border-g-blue">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-g-gray mb-1">Tags (comma-separated)</label>
+                                <input id="blog-tags" type="text" placeholder="tech, cloudflare, notes"
+                                    class="w-full bg-white border border-g-border rounded-[10px] px-3 py-1.5 text-xs focus:outline-none focus:border-g-blue">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-medium text-g-gray mb-1">Excerpt</label>
+                                <input id="blog-excerpt" type="text" placeholder="Short summary shown on the blog index"
+                                    class="w-full bg-white border border-g-border rounded-[10px] px-3 py-1.5 text-xs focus:outline-none focus:border-g-blue">
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <p id="blog-panel-status" class="text-xs text-g-gray"></p>
+                            <button id="btn-save-blog-meta" type="button"
+                                class="text-xs font-medium bg-white border border-g-blue text-g-blue hover:bg-g-blue hover:text-white px-3.5 py-1 rounded-full transition-colors">
+                                Save metadata
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Note Title + Editor Body -->
+                    <div id="editor-drop-zone" class="flex-1 min-h-0 flex flex-col px-4 sm:px-7 pt-4 pb-3 overflow-hidden">
+                        <input id="note-title-input" type="text" placeholder="Untitled note"
+                            class="flex-shrink-0 w-full text-xl sm:text-2xl font-semibold text-g-black placeholder:text-gray-300 bg-transparent border-0 pb-3 mb-2 border-b border-g-border/50 focus:outline-none">
+
+                        <!-- CodeMirror 6 mounts around this textarea via /notes/notes-editor.js -->
+                        <textarea id="note-editor-input" placeholder="Write in Markdown… (paste images directly)"
+                            class="flex-1 w-full resize-none bg-transparent border-0 focus:outline-none text-sm font-mono leading-relaxed text-g-black"></textarea>
+
+                        <!-- Rendered Markdown Preview -->
+                        <div id="note-preview" class="hidden flex-1 overflow-y-auto markdown-body py-2"></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal: New Folder -->
+    <div id="modal-folder" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+        <div class="bg-white border border-g-border rounded-[20px] w-full max-w-sm p-6 shadow-xl">
+            <h3 class="text-base font-semibold text-g-black mb-1">New Folder</h3>
+            <p class="text-xs text-g-gray mb-4">Organize your notes into a new folder.</p>
+            <form id="form-new-folder" class="space-y-4">
+                <input id="new-folder-name" type="text" required maxlength="60" placeholder="e.g. Work, Projects, Ideas"
+                    class="w-full border border-g-border rounded-[12px] px-3.5 py-2.5 text-sm focus:outline-none focus:border-g-blue">
+                <p id="new-folder-error" class="hidden text-xs text-red-500"></p>
+                <div class="flex justify-end gap-2">
+                    <button id="btn-cancel-folder" type="button"
+                        class="text-xs font-medium text-g-gray px-4 py-2 rounded-full border border-g-border hover:bg-gray-50">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                        class="text-xs font-medium bg-g-blue hover:bg-blue-600 text-white px-5 py-2 rounded-full">
+                        Create
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Attach from Drive -->
+    <div id="modal-drive" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+        <div class="bg-white border border-g-border rounded-[20px] w-full max-w-lg p-6 shadow-xl flex flex-col max-h-[80dvh]">
+            <div class="flex items-center justify-between mb-3">
+                <div>
+                    <h3 class="text-base font-semibold text-g-black">Attach from Drive</h3>
+                    <p class="text-xs text-g-gray">Select an existing Drive file to link to this note.</p>
+                </div>
+                <button id="btn-close-drive" type="button" class="p-1.5 rounded-full text-g-gray hover:bg-gray-100">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <input id="drive-search" type="search" placeholder="Search Drive files…"
+                class="w-full border border-g-border rounded-full px-4 py-2 text-sm mb-3 focus:outline-none focus:border-g-blue">
+            <div id="drive-picker-list" class="flex-1 overflow-y-auto space-y-2 min-h-[160px]"></div>
+        </div>
+    </div>
+
+</body>
+
+</html>
