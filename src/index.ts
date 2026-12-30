@@ -51,11 +51,7 @@ import importPinboardHtml from './client/import-pinboard.html'
 // @ts-expect-error — text module loaded by Wrangler rule
 import importBrowserHtml from './client/import-browser.html'
 // @ts-expect-error — text module loaded by Wrangler rule
-import adminHtml from './client/admin.html'
-// @ts-expect-error — text module loaded by Wrangler rule
 import analyticsHtml from './client/analytics.html'
-// @ts-expect-error — text module loaded by Wrangler rule
-import settingsHtml from './client/settings.html'
 // @ts-expect-error — text module loaded by Wrangler rule
 import homepageHtml from './client/homepage.html'
 // @ts-expect-error — text module loaded by Wrangler rule
@@ -1970,10 +1966,10 @@ app.get('/n/:tag', serveNewsPage)
 app.get('/news', serveNewsPage)
 app.get('/import/pinboard', (c) => c.html(importPinboardHtml as string))
 app.get('/import/browser', (c) => c.html(importBrowserHtml as string))
-app.get('/admin', (c) => c.html(adminHtml as string))
+app.get('/admin', serveBuiltPage)
 app.get('/admin/cdn', (c) => c.html(cdnHtml as string))
 app.get('/analytics', (c) => c.html(analyticsHtml as string))
-app.get('/settings', (c) => c.html(settingsHtml as string))
+app.get('/settings', serveBuiltPage)
 
 // ─── Public blog pages ───────────────────────────────────────────────────────
 const BLOG_OG_DEFAULTS = {

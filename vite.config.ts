@@ -13,6 +13,8 @@ const pages = {
     chat: r('./web/chat.html'),
     drive: r('./web/drive.html'),
     news: r('./web/news.html'),
+    admin: r('./web/admin.html'),
+    settings: r('./web/settings.html'),
     login: r('./web/login.html'),
     verify: r('./web/verify.html'),
 }
