@@ -10,6 +10,7 @@ const pages = {
     food: r('./web/food.html'),
     notes: r('./web/notes.html'),
     chat: r('./web/chat.html'),
+    drive: r('./web/drive.html'),
     login: r('./web/login.html'),
     verify: r('./web/verify.html'),
 }

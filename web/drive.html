@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drive — Lumin</title>
+    <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="/vendor/github-markdown.min.css">
+    <script src="/vendor/suite-menu.js"></script>
+    <script type="module" src="./drive.ts"></script>
+    <style>
+        .markdown-body {
+            background: transparent !important;
+            color: #1F1F1F !important;
+            font-family: Inter, Roboto, sans-serif !important;
+            font-size: 0.95rem !important;
+            line-height: 1.7 !important;
+        }
+    </style>
+</head>
+
+<body class="bg-[#F0F2F5] font-sans text-g-black antialiased min-h-dvh flex flex-col">
+
+    <!-- Unified Sticky Lumin Header -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-g-border">
+        <div class="max-w-7xl mx-auto h-16 px-3 sm:px-6 flex items-center gap-2 sm:gap-3">
+            <a href="/start" class="flex-shrink-0">
+                <img src="/lumin_navbar_650.jpeg" alt="Lumin" class="h-8 w-auto">
+            </a>
+            <div class="min-w-0 hidden sm:block">
+                <h1 class="text-base font-semibold text-g-black leading-tight truncate">Drive</h1>
+                <p id="header-user-name" class="text-xs text-g-gray truncate">Loading…</p>
+            </div>
+
+            <!-- Search bar -->
+            <div class="flex-1 max-w-md mx-auto relative">
+                <svg class="w-4 h-4 text-g-gray/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
+                </svg>
+                <input id="drive-search" type="search" placeholder="Search files & tags…"
+                    class="w-full bg-[#F3F4F6] focus:bg-white border border-transparent focus:border-g-blue rounded-full pl-9 pr-4 py-1.5 text-sm text-g-black focus:outline-none transition-colors">
+            </div>
+
+            <!-- Upload + New Folder -->
+            <input id="file-upload-input" type="file" class="hidden" multiple>
+            <button id="btn-new-folder" type="button"
+                class="flex-shrink-0 inline-flex items-center gap-1 border border-g-border hover:border-g-blue text-g-black hover:text-g-blue bg-white text-xs sm:text-sm font-medium px-3 py-2 rounded-full transition-colors"
+                title="New folder">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+                </svg>
+                <span class="hidden md:inline">Folder</span>
+            </button>
+            <button id="btn-upload" type="button"
+                class="flex-shrink-0 inline-flex items-center gap-1.5 bg-g-blue hover:bg-blue-600 text-white text-xs sm:text-sm font-medium px-3.5 sm:px-4 py-2 rounded-full transition-colors shadow-xs">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4" />
+                </svg>
+                <span>Upload</span>
+            </button>
+
+            <!-- Suite menu -->
+            <div class="relative flex-shrink-0">
+                <button id="btn-suite-menu" type="button"
+                    class="p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                    aria-label="Open suite navigation" title="Suite navigation" aria-expanded="false">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                    </svg>
+                </button>
+                <div id="suite-menu"
+                    class="hidden absolute right-0 top-10 bg-white border border-g-border rounded-[12px] shadow-lg w-56 p-2 z-50">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Loading state -->
+    <div id="loading" class="flex-1 flex items-center justify-center gap-3 text-g-gray text-sm py-24">
+        <div class="spinner"></div>
+        <span>Loading Drive…</span>
+    </div>
+
+    <!-- Main Workspace -->
+    <div id="workspace" class="hidden flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4">
+
+        <!-- Mode Switcher + Breadcrumbs + Mobile Sort -->
+        <div class="bg-white border border-g-border rounded-[16px] px-3.5 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 sm:gap-3 flex-wrap min-w-0">
+                <!-- Mode pills -->
+                <div class="inline-flex rounded-full bg-[#F3F4F6] p-0.5 text-xs flex-shrink-0">
+                    <button id="btn-mode-drive" type="button"
+                        class="px-3 py-1.5 rounded-full font-semibold bg-white text-g-black shadow-xs transition-colors">
+                        My Drive
+                    </button>
+                    <button id="btn-mode-attachments" type="button"
+                        class="px-3 py-1.5 rounded-full font-semibold text-g-gray hover:text-g-black transition-colors">
+                        Attachments
+                    </button>
+                </div>
+
+                <!-- Up button + Breadcrumbs -->
+                <div class="flex items-center gap-1.5 min-w-0 overflow-x-auto">
+                    <button id="btn-up" type="button"
+                        class="hidden flex-shrink-0 text-xs font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray hover:border-g-blue hover:text-g-blue transition-colors">
+                        ↑ Up
+                    </button>
+                    <nav id="breadcrumbs" class="flex items-center gap-1 text-xs text-g-gray whitespace-nowrap"></nav>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-shrink-0">
+                <span id="status-text" class="text-xs text-g-gray hidden sm:inline"></span>
+                <!-- Mobile sort selector -->
+                <select id="mobile-sort" aria-label="Sort files"
+                    class="md:hidden text-xs font-medium text-g-gray bg-[#F8F9FA] border border-g-border rounded-full px-3 py-1.5 focus:outline-none focus:border-g-blue">
+                    <option value="name:asc">Name (A–Z)</option>
+                    <option value="name:desc">Name (Z–A)</option>
+                    <option value="modified:desc">Newest first</option>
+                    <option value="modified:asc">Oldest first</option>
+                    <option value="size:desc">Largest first</option>
+                    <option value="size:asc">Smallest first</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Upload Progress Queue -->
+        <div id="upload-queue" class="hidden bg-white border border-g-border rounded-[16px] p-4 space-y-2.5"></div>
+
+        <!-- Content Grid: File List + Desktop Inspector -->
+        <div id="drop-zone" class="flex-1 flex items-start gap-4 min-w-0">
+
+            <!-- Files Card -->
+            <section class="flex-1 min-w-0 bg-white border border-g-border rounded-[16px] overflow-hidden shadow-xs">
+                <!-- Desktop Table Header (hidden on mobile!) -->
+                <div class="hidden md:grid md:grid-cols-[minmax(0,1fr)_96px_136px_112px] gap-3 px-5 py-2.5 bg-[#FAFAFA] border-b border-g-border text-[11px] font-semibold uppercase tracking-wider text-g-gray">
+                    <button type="button" data-sort-col="name"
+                        class="flex items-center gap-1 text-left hover:text-g-blue transition-colors">
+                        <span>Name</span><span data-sort-indicator="name" class="text-[10px]"></span>
+                    </button>
+                    <button type="button" data-sort-col="size"
+                        class="flex items-center justify-end gap-1 hover:text-g-blue transition-colors">
+                        <span>Size</span><span data-sort-indicator="size" class="text-[10px]"></span>
+                    </button>
+                    <button type="button" data-sort-col="modified"
+                        class="flex items-center justify-end gap-1 hover:text-g-blue transition-colors">
+                        <span>Modified</span><span data-sort-indicator="modified" class="text-[10px]"></span>
+                    </button>
+                    <div class="text-right">Actions</div>
+                </div>
+
+                <!-- File Rows (Mobile cards on < md, clean table rows on md+) -->
+                <div id="items-list" class="divide-y divide-g-border/70"></div>
+            </section>
+
+            <!-- Desktop Inspector Sidebar / Mobile Full-Screen Sheet -->
+            <aside id="inspector-panel"
+                class="hidden fixed inset-0 z-50 lg:static lg:z-auto lg:w-88 xl:w-96 flex-shrink-0 bg-white lg:border lg:border-g-border lg:rounded-[16px] lg:shadow-xs flex flex-col max-h-dvh lg:max-h-[calc(100dvh-11rem)] overflow-hidden">
+                <div class="flex items-center justify-between px-5 py-3.5 border-b border-g-border bg-[#FAFAFA]">
+                    <div class="min-w-0">
+                        <p class="text-[11px] font-semibold uppercase tracking-wider text-g-gray">File Details</p>
+                        <p id="inspector-status" class="text-xs text-g-blue hidden"></p>
+                    </div>
+                    <button id="btn-close-inspector" type="button"
+                        class="p-1.5 rounded-full text-g-gray hover:bg-gray-200/70 transition-colors"
+                        aria-label="Close details">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <div id="inspector-body" class="flex-1 overflow-y-auto p-5 space-y-4"></div>
+            </aside>
+        </div>
+    </div>
+
+    <!-- Sticky Bottom Audio Player -->
+    <div id="audio-bar"
+        class="hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-xl bg-white border border-g-border rounded-[16px] shadow-lg px-4 py-3 flex items-center gap-3">
+        <div class="min-w-0 flex-1">
+            <p id="audio-title" class="text-xs font-semibold text-g-black truncate mb-1"></p>
+            <audio id="audio-player" controls class="w-full h-8"></audio>
+        </div>
+        <button id="btn-close-audio" type="button" class="p-1.5 rounded-full text-g-gray hover:bg-gray-100"
+            aria-label="Close audio player">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+        </button>
+    </div>
+
+    <!-- Row Action Menu (Bottom Sheet on mobile, floating menu on desktop) -->
+    <div id="action-sheet-scrim" class="hidden fixed inset-0 z-50 bg-black/35 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div id="action-sheet-card"
+            class="bg-white w-full sm:max-w-xs rounded-t-[24px] sm:rounded-[20px] border border-g-border shadow-xl overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-g-border flex items-center justify-between gap-2">
+                <p id="action-sheet-title" class="text-sm font-semibold text-g-black truncate"></p>
+                <button id="btn-close-sheet" type="button" class="p-1 rounded-full text-g-gray hover:bg-gray-100">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div id="action-sheet-list" class="py-1.5 divide-y divide-g-border/50"></div>
+        </div>
+    </div>
+
+    <!-- Modal: New Folder -->
+    <div id="modal-folder" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+        <div class="bg-white border border-g-border rounded-[20px] w-full max-w-sm p-6 shadow-xl">
+            <h3 class="text-base font-semibold text-g-black mb-1">New Folder</h3>
+            <p class="text-xs text-g-gray mb-4">Create a folder in the current directory.</p>
+            <form id="form-folder" class="space-y-4">
+                <input id="input-folder-name" type="text" required maxlength="120" placeholder="Folder name"
+                    class="w-full border border-g-border rounded-[12px] px-3.5 py-2.5 text-sm focus:outline-none focus:border-g-blue">
+                <p id="folder-error" class="hidden text-xs text-red-500"></p>
+                <div class="flex justify-end gap-2">
+                    <button id="btn-cancel-folder" type="button"
+                        class="text-xs font-medium text-g-gray px-4 py-2 rounded-full border border-g-border hover:bg-gray-50">Cancel</button>
+                    <button type="submit"
+                        class="text-xs font-medium bg-g-blue hover:bg-blue-600 text-white px-5 py-2 rounded-full">Create</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Rename -->
+    <div id="modal-rename" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+        <div class="bg-white border border-g-border rounded-[20px] w-full max-w-sm p-6 shadow-xl">
+            <h3 class="text-base font-semibold text-g-black mb-1">Rename</h3>
+            <p class="text-xs text-g-gray mb-4">Enter a new name for this item.</p>
+            <form id="form-rename" class="space-y-4">
+                <input id="input-rename" type="text" required maxlength="200"
+                    class="w-full border border-g-border rounded-[12px] px-3.5 py-2.5 text-sm focus:outline-none focus:border-g-blue">
+                <p id="rename-error" class="hidden text-xs text-red-500"></p>
+                <div class="flex justify-end gap-2">
+                    <button id="btn-cancel-rename" type="button"
+                        class="text-xs font-medium text-g-gray px-4 py-2 rounded-full border border-g-border hover:bg-gray-50">Cancel</button>
+                    <button type="submit"
+                        class="text-xs font-medium bg-g-blue hover:bg-blue-600 text-white px-5 py-2 rounded-full">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Move Item -->
+    <div id="modal-move" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+        <div class="bg-white border border-g-border rounded-[20px] w-full max-w-md p-6 shadow-xl flex flex-col max-h-[80dvh]">
+            <div class="flex items-center justify-between mb-3">
+                <div>
+                    <h3 class="text-base font-semibold text-g-black">Move Item</h3>
+                    <p id="move-item-label" class="text-xs text-g-gray truncate"></p>
+                </div>
+                <button id="btn-close-move" type="button" class="p-1.5 rounded-full text-g-gray hover:bg-gray-100">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <input id="move-search" type="search" placeholder="Filter folders…"
+                class="w-full border border-g-border rounded-full px-4 py-2 text-sm mb-3 focus:outline-none focus:border-g-blue">
+            <div id="move-dest-list" class="flex-1 overflow-y-auto space-y-1.5 min-h-[140px]"></div>
+        </div>
+    </div>
+
+    <!-- Modal: File Viewer (Image / Markdown / Text) -->
+    <div id="modal-viewer" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-white border border-g-border rounded-[20px] w-full max-w-4xl max-h-[90dvh] shadow-2xl flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-g-border bg-[#FAFAFA]">
+                <h3 id="viewer-title" class="text-sm font-semibold text-g-black truncate"></h3>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                    <a id="viewer-open-raw" href="#" target="_blank" rel="noopener noreferrer"
+                        class="hidden text-xs font-medium text-g-blue hover:underline">Open raw ↗</a>
+                    <button id="btn-close-viewer" type="button"
+                        class="p-1.5 rounded-full text-g-gray hover:bg-gray-200/70">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div id="viewer-body" class="flex-1 overflow-auto p-4 sm:p-6 bg-white"></div>
+        </div>
+    </div>
+
+</body>
+
+</html>
