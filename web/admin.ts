@@ -1,6 +1,12 @@
 import { api, apiError } from './lib/api.ts'
 import { escHtml, qs } from './lib/dom.ts'
 import { applyUserToHeader, initSuiteMenu, requireUser, type CurrentUser } from './lib/session.ts'
+import {
+    bindSlugReportSection,
+    loadSlugReportInitial,
+    renderSlugReportSection,
+    type SlugSearchItem,
+} from './lib/slugReport.ts'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -609,6 +615,20 @@ function buildSections(): SectionDef[] {
                         if (!res.ok) { alert(await apiError(res)); return }
                         await activateSection('users', false)
                     })
+                })
+            },
+        },
+        {
+            id: 'reports',
+            label: 'Link Usage',
+            group: 'Reports',
+            subtitle: 'Global /go/ short link usage across all users — click dates, browsers, devices, and referrers.',
+            load: () => loadSlugReportInitial('/api/admin/reports'),
+            render: (data) => renderSlugReportSection(data as SlugSearchItem[], { isGlobal: true }),
+            bind: (data) => {
+                bindSlugReportSection(el('#section-content'), data as SlugSearchItem[], {
+                    apiBase: '/api/admin/reports',
+                    isGlobal: true,
                 })
             },
         },

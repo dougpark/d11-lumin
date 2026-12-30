@@ -10,6 +10,8 @@ import {
     deleteBookmark,
     isSlugAvailable,
     listTags,
+    searchSlugsForReport,
+    getSlugClickReport,
 } from '../db/bookmarks.ts'
 import { listSharedTags, getSharedTag, shareTag, unshareTag } from '../db/sharedTags.ts'
 import {
@@ -356,6 +358,44 @@ bookmarks.get('/analytics', async (c) => {
         console.error('[analytics]', err)
         return c.json({ error: 'analytics query failed', detail: (err as Error).message }, 500)
     }
+})
+
+// ─── GET /api/bookmarks/reports/slugs — search this user's /go/ slugs ───────
+bookmarks.get('/reports/slugs', async (c) => {
+    const user = c.get('user')
+    const q = c.req.query('q') ?? ''
+    const limitRaw = parseInt(c.req.query('limit') ?? '20', 10)
+    const limit = Number.isFinite(limitRaw) ? limitRaw : 20
+
+    const slugs = await searchSlugsForReport(c.env.DB, {
+        userId: user.id,
+        query: q,
+        limit,
+    })
+    return c.json({ data: slugs })
+})
+
+// ─── GET /api/bookmarks/reports/slug/:slug — click report for user's slug ───
+bookmarks.get('/reports/slug/:slug', async (c) => {
+    const user = c.get('user')
+    const slug = c.req.param('slug')
+    const daysParam = c.req.query('days')
+    const days = daysParam && daysParam !== 'all' ? parseInt(daysParam, 10) : null
+    const excludeBots = c.req.query('exclude_bots') === '1'
+    const page = parseInt(c.req.query('page') ?? '1', 10)
+    const perPage = parseInt(c.req.query('per_page') ?? '25', 10)
+
+    const report = await getSlugClickReport(c.env.DB, {
+        slug,
+        userId: user.id,
+        days: days && Number.isFinite(days) && days > 0 ? days : null,
+        excludeBots,
+        page: Number.isFinite(page) ? page : 1,
+        perPage: Number.isFinite(perPage) ? perPage : 25,
+    })
+
+    if (!report) return c.json({ error: 'Slug not found' }, 404)
+    return c.json({ data: report })
 })
 
 // ─── GET /api/bookmarks/share-tag — list this user's shared tags ────────────

@@ -1,6 +1,12 @@
 import { api, apiError } from './lib/api.ts'
 import { escHtml, qs } from './lib/dom.ts'
 import { applyUserToHeader, initSuiteMenu, requireUser, type CurrentUser } from './lib/session.ts'
+import {
+    bindSlugReportSection,
+    loadSlugReportInitial,
+    renderSlugReportSection,
+    type SlugSearchItem,
+} from './lib/slugReport.ts'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -458,6 +464,20 @@ function buildSections(): SectionDef[] {
                         if (!res.ok) { alert(await apiError(res)); return }
                         await activateSection('shared-tags', false)
                     })
+                })
+            },
+        },
+        {
+            id: 'reports',
+            label: 'Link Usage',
+            group: 'Reports',
+            subtitle: 'Search your /go/ short links to inspect click dates, browsers, devices, and referrers.',
+            load: () => loadSlugReportInitial('/api/bookmarks/reports'),
+            render: (data) => renderSlugReportSection(data as SlugSearchItem[], { isGlobal: false }),
+            bind: (data) => {
+                bindSlugReportSection(el('#section-content'), data as SlugSearchItem[], {
+                    apiBase: '/api/bookmarks/reports',
+                    isGlobal: false,
                 })
             },
         },

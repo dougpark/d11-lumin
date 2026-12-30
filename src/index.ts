@@ -18,7 +18,7 @@ import healthRoutes from './routes/health.ts'
 import foodRoutes from './routes/food.ts'
 import cdnRoutes from './routes/cdn.ts'
 import blogRoutes from './routes/blog.ts'
-import { getBookmarkBySlug, recordClick } from './db/bookmarks.ts'
+import { getBookmarkBySlug, recordClick, searchSlugsForReport, getSlugClickReport } from './db/bookmarks.ts'
 import { getUserBySlugPrefix } from './db/users.ts'
 import { SESSION_COOKIE } from './db/sessions.ts'
 import type { EmailBinding } from './utils/email.ts'
@@ -1909,6 +1909,48 @@ app.delete('/api/admin/tokens/:id', authMiddleware, async (c) => {
 
   if (result.meta.changes === 0) return c.json({ error: 'Token not found' }, 404)
   return c.json({ ok: true, id: tokenId })
+})
+
+// ─── Admin Slug Usage Reports (global scope) ──────────────────────────────────
+
+// GET /api/admin/reports/slugs — search /go/ slugs across all users
+app.get('/api/admin/reports/slugs', authMiddleware, async (c) => {
+  const deny = requireAdmin(c)
+  if (deny) return deny
+
+  const q = c.req.query('q') ?? ''
+  const limitRaw = parseInt(c.req.query('limit') ?? '20', 10)
+  const limit = Number.isFinite(limitRaw) ? limitRaw : 20
+
+  const slugs = await searchSlugsForReport(c.env.DB, {
+    query: q,
+    limit,
+  })
+  return c.json({ data: slugs })
+})
+
+// GET /api/admin/reports/slug/:slug — global click report for any slug
+app.get('/api/admin/reports/slug/:slug', authMiddleware, async (c) => {
+  const deny = requireAdmin(c)
+  if (deny) return deny
+
+  const slug = c.req.param('slug')
+  const daysParam = c.req.query('days')
+  const days = daysParam && daysParam !== 'all' ? parseInt(daysParam, 10) : null
+  const excludeBots = c.req.query('exclude_bots') === '1'
+  const page = parseInt(c.req.query('page') ?? '1', 10)
+  const perPage = parseInt(c.req.query('per_page') ?? '25', 10)
+
+  const report = await getSlugClickReport(c.env.DB, {
+    slug,
+    days: days && Number.isFinite(days) && days > 0 ? days : null,
+    excludeBots,
+    page: Number.isFinite(page) ? page : 1,
+    perPage: Number.isFinite(perPage) ? perPage : 25,
+  })
+
+  if (!report) return c.json({ error: 'Slug not found' }, 404)
+  return c.json({ data: report })
 })
 
 // ─── Front-end HTML (Vite-built pages + legacy SPA routes) ──────────────────
