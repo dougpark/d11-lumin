@@ -53,10 +53,6 @@ import importBrowserHtml from './client/import-browser.html'
 // @ts-expect-error — text module loaded by Wrangler rule
 import analyticsHtml from './client/analytics.html'
 // @ts-expect-error — text module loaded by Wrangler rule
-import homepageHtml from './client/homepage.html'
-// @ts-expect-error — text module loaded by Wrangler rule
-import mobileHtml from './client/m.html'
-// @ts-expect-error — text module loaded by Wrangler rule
 import healthReportHtml from './client/health-report.html'
 // @ts-expect-error — text module loaded by Wrangler rule
 import startHtml from './client/start.html'
@@ -1935,6 +1931,7 @@ const serveBuiltPageAs = (assetPath: string) => async (c: Context<{ Bindings: En
 }
 const serveBookmarksPage = serveBuiltPageAs('/bookmarks')
 const serveNewsPage = serveBuiltPageAs('/news')
+const serveHomepagePage = serveBuiltPageAs('/homepage')
 
 const exploreNavSlot = `<div class="hidden sm:flex items-center rounded-full border border-g-border bg-[#F8F9FA] p-0.5 gap-0.5 flex-shrink-0"><button id="btn-mine" onclick="setMode('personal')" class="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full transition-colors">Mine</button><button id="btn-all" onclick="setMode('community')" class="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full transition-colors">All</button></div>`
 const exploreHeader = renderHeader({ activePage: 'explore', pageTitle: 'Explore', searchPlaceholder: 'Filter tags', navTopTitle: 'Top tags', showAdd: false, dropdownItems: 'compact', showMobileFooter: true, navSlot: exploreNavSlot })
@@ -1958,8 +1955,8 @@ app.get('/v/:dashboardTag', (c) => c.html(stationHtml as string))
 app.get('/e', (c) => c.html((exploreHtml as string).replace('%%HEADER%%', exploreHeader)))
 app.get('/e/:dashboardTag', (c) => c.html((exploreHtml as string).replace('%%HEADER%%', exploreHeader)))
 app.get('/he/:dashboardTag', (c) => c.html((hexploreHtml as string).replace('%%HEADER%%', hexploreHeader)))
-app.get('/h/:bookmarkId', (c) => c.html(homepageHtml as string))
-app.get('/m/:bookmarkId', (c) => c.html(mobileHtml as string))
+app.get('/h/:bookmarkId', serveHomepagePage)
+app.get('/m/:bookmarkId', serveHomepagePage)
 app.get('/:handle/share/:tag', (c) => c.html(shareTagHtml as string))
 app.get('/n', serveNewsPage)
 app.get('/n/:tag', serveNewsPage)

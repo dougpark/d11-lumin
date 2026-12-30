@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Homepage — Lumin</title>
+    <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+    <script src="/vendor/suite-menu.js"></script>
+    <script type="module" src="./homepage.ts"></script>
+    <style>
+        details.hp-group > summary {
+            list-style: none;
+        }
+        details.hp-group > summary::-webkit-details-marker {
+            display: none;
+        }
+        details.hp-group[open] .hp-chevron {
+            transform: rotate(90deg);
+        }
+    </style>
+</head>
+
+<body class="bg-[#F0F2F5] font-sans text-g-black antialiased min-h-dvh flex flex-col pb-[env(safe-area-inset-bottom,0px)]">
+
+    <!-- Unified Sticky Lumin Header (clean on both mobile & desktop) -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-g-border">
+        <div class="max-w-5xl mx-auto h-16 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+            <div class="flex items-center gap-2 min-w-0">
+                <a href="/start" class="flex-shrink-0">
+                    <img src="/lumin_navbar_650.jpeg" alt="Lumin" class="h-7 sm:h-8 w-auto">
+                </a>
+                <div class="min-w-0">
+                    <h1 id="hp-heading" class="text-base font-semibold text-g-black leading-tight truncate">Homepage</h1>
+                    <p id="header-user-name" class="text-xs text-g-gray truncate">Public view</p>
+                </div>
+            </div>
+
+            <!-- Desktop Search -->
+            <div class="hidden sm:block flex-1 max-w-sm mx-2 relative">
+                <svg class="w-4 h-4 text-g-gray/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
+                </svg>
+                <input id="search-desktop" type="search" placeholder="Filter links…"
+                    class="w-full bg-[#F3F4F6] focus:bg-white border border-transparent focus:border-g-blue rounded-full pl-9 pr-4 py-1.5 text-sm text-g-black focus:outline-none transition-colors">
+            </div>
+
+            <!-- Right actions -->
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+                <button id="btn-toggle-all" type="button"
+                    class="hidden text-xs font-medium px-3 py-1.5 rounded-full border border-g-border bg-white text-g-gray hover:border-g-blue hover:text-g-blue transition-colors">
+                    Expand All
+                </button>
+                <a href="/" title="Bookmarks Dashboard"
+                    class="hidden sm:inline-flex text-xs font-medium px-3 py-1.5 rounded-full border border-g-border bg-white text-g-gray hover:border-g-blue hover:text-g-blue transition-colors">
+                    Bookmarks
+                </a>
+                <div class="relative">
+                    <button id="btn-suite-menu" type="button"
+                        class="p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                        aria-label="Open suite navigation" title="Suite navigation" aria-expanded="false">
+                        <svg class="w-5 h-5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                        </svg>
+                    </button>
+                    <div id="suite-menu"
+                        class="hidden absolute right-0 top-10 bg-white border border-g-border rounded-[12px] shadow-lg w-56 p-2 z-50">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile Search Row (< sm) -->
+        <div class="sm:hidden px-3 pb-2.5">
+            <div class="relative">
+                <svg class="w-4 h-4 text-g-gray/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
+                </svg>
+                <input id="search-mobile" type="search" placeholder="Filter links…"
+                    class="w-full bg-[#F3F4F6] focus:bg-white border border-transparent focus:border-g-blue rounded-full pl-9 pr-4 py-2 text-sm text-g-black focus:outline-none transition-colors">
+            </div>
+        </div>
+    </header>
+
+    <!-- Loading -->
+    <div id="loading" class="flex-1 flex items-center justify-center gap-3 text-g-gray text-sm py-24">
+        <div class="spinner"></div>
+        <span>Loading bookmarks…</span>
+    </div>
+
+    <!-- Empty / Error -->
+    <div id="empty" class="hidden flex-1 text-center py-24 px-6">
+        <p id="empty-title" class="text-base font-semibold text-g-black">No bookmarks found</p>
+        <p id="empty-sub" class="text-xs text-g-gray mt-1">Tag bookmarks with this tag to show them here.</p>
+        <a href="/" class="mt-5 inline-block text-sm text-g-blue hover:underline">Open Bookmarks</a>
+    </div>
+
+    <!-- Content -->
+    <main id="content" class="hidden flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+        <!-- Standalone (ungrouped) links -->
+        <section id="standalone-section" class="hidden bg-white border border-g-border rounded-[16px] shadow-xs divide-y divide-g-border/70 overflow-hidden"></section>
+
+        <!-- Collapsible Tag Groups -->
+        <section id="groups-section" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start"></section>
+    </main>
+
+</body>
+
+</html>
