@@ -1569,11 +1569,29 @@ app.delete('/api/admin/users/:id', authMiddleware, async (c) => {
     return c.json({ error: 'You cannot delete your own account' }, 400)
   }
 
-  const result = await c.env.DB.prepare(
-    `DELETE FROM users WHERE id = ?`
-  ).bind(targetId).run()
+  // attachments.owner_user_id was added via ALTER TABLE without ON DELETE CASCADE,
+  // so remove the user's attachments first (and clean up their R2 objects).
+  const { results: userAttachments } = await c.env.DB.prepare(
+    `SELECT url, cdn_key FROM attachments WHERE owner_user_id = ?`
+  ).bind(targetId).all<{ url: string; cdn_key: string | null }>()
 
-  if (result.meta.changes === 0) return c.json({ error: 'User not found' }, 404)
+  const [, userDeleteResult] = await c.env.DB.batch([
+    c.env.DB.prepare(`DELETE FROM attachments WHERE owner_user_id = ?`).bind(targetId),
+    c.env.DB.prepare(`DELETE FROM users WHERE id = ?`).bind(targetId),
+  ])
+
+  if (userDeleteResult.meta.changes === 0) return c.json({ error: 'User not found' }, 404)
+
+  const attachmentKeys = userAttachments.map((a) => a.url).filter(Boolean)
+  const cdnKeys = userAttachments.map((a) => a.cdn_key).filter((k): k is string => Boolean(k))
+  if (attachmentKeys.length || cdnKeys.length) {
+    c.executionCtx.waitUntil(
+      Promise.allSettled([
+        attachmentKeys.length && c.env.ATTACHMENTS ? c.env.ATTACHMENTS.delete(attachmentKeys) : Promise.resolve(),
+        cdnKeys.length && c.env.CDN_BUCKET ? c.env.CDN_BUCKET.delete(cdnKeys) : Promise.resolve(),
+      ]),
+    )
+  }
 
   return c.json({ ok: true, id: targetId })
 })
