@@ -1881,7 +1881,7 @@ const serveBuiltPageAs = (assetPath: string) => async (c: Context<{ Bindings: En
   const res = await c.env.ASSETS.fetch(new Request(url.toString(), { method: 'GET', headers: c.req.raw.headers }))
   return new Response(res.body, res)
 }
-const serveAppPage = serveBuiltPageAs('/app')
+const serveBookmarksPage = serveBuiltPageAs('/bookmarks')
 
 const exploreNavSlot = `<div class="hidden sm:flex items-center rounded-full border border-g-border bg-[#F8F9FA] p-0.5 gap-0.5 flex-shrink-0"><button id="btn-mine" onclick="setMode('personal')" class="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full transition-colors">Mine</button><button id="btn-all" onclick="setMode('community')" class="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full transition-colors">All</button></div>`
 const exploreHeader = renderHeader({ activePage: 'explore', pageTitle: 'Explore', searchPlaceholder: 'Filter tags', navTopTitle: 'Top tags', showAdd: false, dropdownItems: 'compact', showMobileFooter: true, navSlot: exploreNavSlot })
@@ -1897,11 +1897,11 @@ app.get('/', (c) => {
   const hasAuthCookie = !!getCookie(c, SESSION_COOKIE)
   const hasQuery = Object.keys(c.req.query()).length > 0
   if (!hasAuthCookie && !hasQuery) return c.html(landingHtml as string)
-  return serveAppPage(c)
+  return serveBookmarksPage(c)
 })
 app.get('/landing', (c) => c.html(landingHtml as string))
-app.get('/add', serveAppPage)
-app.get('/app', serveAppPage)
+app.get('/add', serveBookmarksPage)
+app.get('/bookmarks', serveBookmarksPage)
 app.get('/v/:dashboardTag', (c) => c.html(stationHtml as string))
 app.get('/e', (c) => c.html((exploreHtml as string).replace('%%HEADER%%', exploreHeader)))
 app.get('/e/:dashboardTag', (c) => c.html((exploreHtml as string).replace('%%HEADER%%', exploreHeader)))

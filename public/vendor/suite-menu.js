@@ -18,7 +18,6 @@
 
     var ADMIN_ITEMS = [
         { key: 'admin', href: '/admin', label: 'Admin' },
-        { key: 'analytics', href: '/analytics', label: 'Analytics' },
     ]
 
     function classesForMode(mode) {

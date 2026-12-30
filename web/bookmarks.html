@@ -12,7 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./styles.css">
     <script src="/vendor/suite-menu.js"></script>
-    <script type="module" src="./app.ts"></script>
+    <script type="module" src="./bookmarks.ts"></script>
     <style>
         .md-content p {
             margin: 0.25rem 0;
@@ -187,30 +187,67 @@
                     <div id="tags-list" class="space-y-0.5 max-h-64 overflow-y-auto"></div>
                 </div>
 
-                <!-- Tools -->
-                <div class="border-t border-g-border/80 pt-4 space-y-2">
-                    <p class="px-2 text-[11px] font-semibold uppercase tracking-wider text-g-gray">Tools</p>
-                    <div class="flex items-center gap-1.5 px-1">
-                        <a id="bookmarklet-link" href="#"
-                            class="flex-1 text-center text-xs font-medium bg-blue-50 text-g-blue border border-blue-100 hover:bg-blue-100 px-3 py-1.5 rounded-full transition-colors"
-                            title="Drag to your bookmarks bar">+ d11.me</a>
-                        <button id="btn-copy-bookmarklet" type="button"
-                            class="text-xs font-medium text-g-gray hover:text-g-blue border border-g-border px-2.5 py-1.5 rounded-full"
-                            title="Copy bookmarklet">Copy</button>
+                <!-- Bookmarklet -->
+                <div class="border-t border-g-border/80 pt-4">
+                    <div class="rounded-[12px] bg-[#F8F9FA] border border-g-border/80 p-3 space-y-2">
+                        <p class="text-[11px] font-semibold uppercase tracking-wider text-g-gray">Bookmarklet</p>
+                        <p class="text-[11px] text-g-gray leading-relaxed">Drag to your bookmarks bar to save any page in one click.</p>
+                        <div class="flex items-center gap-1.5 pt-0.5">
+                            <a id="bookmarklet-link" href="#"
+                                class="flex-1 text-center text-xs font-semibold bg-white text-g-blue border border-blue-200 hover:bg-blue-50 px-3 py-1.5 rounded-full transition-colors shadow-2xs"
+                                title="Drag to your bookmarks bar">lumin+</a>
+                            <button id="btn-copy-bookmarklet" type="button"
+                                class="text-xs font-medium text-g-gray hover:text-g-blue bg-white border border-g-border hover:border-g-blue px-2.5 py-1.5 rounded-full transition-colors"
+                                title="Copy bookmarklet code">Copy</button>
+                        </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-1.5 px-1 text-xs">
-                        <button id="btn-export-json" type="button"
-                            class="text-center font-medium text-g-gray hover:text-g-blue border border-g-border hover:border-g-blue py-1.5 rounded-full transition-colors">Export</button>
-                        <button id="btn-import-json" type="button"
-                            class="text-center font-medium text-g-gray hover:text-g-blue border border-g-border hover:border-g-blue py-1.5 rounded-full transition-colors">Import</button>
-                        <input id="import-file-input" type="file" accept=".json,application/json" class="hidden">
-                    </div>
-                    <div class="flex flex-wrap gap-x-3 gap-y-1 px-2 pt-1 text-[11px] text-g-gray">
-                        <a href="/import/pinboard" class="hover:text-g-blue hover:underline">Pinboard</a>
-                        <a href="/import/browser" class="hover:text-g-blue hover:underline">Browser</a>
-                        <a href="/analytics" class="hover:text-g-blue hover:underline">Analytics</a>
-                        <a href="/settings" class="hover:text-g-blue hover:underline">Settings</a>
-                    </div>
+                </div>
+
+                <!-- Bookmark Tools -->
+                <div class="border-t border-g-border/80 pt-4 space-y-0.5">
+                    <p class="px-2 text-[11px] font-semibold uppercase tracking-wider text-g-gray mb-1.5">Bookmark Tools</p>
+                    <button id="btn-export-json" type="button"
+                        class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-xs font-medium text-g-black hover:bg-[#F3F4F6] hover:text-g-blue transition-colors text-left">
+                        <svg class="w-4 h-4 text-g-gray flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+                        </svg>
+                        <span>Export JSON</span>
+                    </button>
+                    <button id="btn-import-json" type="button"
+                        class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-xs font-medium text-g-black hover:bg-[#F3F4F6] hover:text-g-blue transition-colors text-left">
+                        <svg class="w-4 h-4 text-g-gray flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 8l-5-5-5 5M12 3v12" />
+                        </svg>
+                        <span>Import JSON</span>
+                    </button>
+                    <input id="import-file-input" type="file" accept=".json,application/json" class="hidden">
+                    <a href="/import/pinboard"
+                        class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-xs font-medium text-g-black hover:bg-[#F3F4F6] hover:text-g-blue transition-colors">
+                        <svg class="w-4 h-4 text-g-gray flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                        </svg>
+                        <span>Import from Pinboard</span>
+                    </a>
+                    <a href="/import/browser"
+                        class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-xs font-medium text-g-black hover:bg-[#F3F4F6] hover:text-g-blue transition-colors">
+                        <svg class="w-4 h-4 text-g-gray flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="9" stroke-width="1.8" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                d="M3.6 9h16.8M3.6 15h16.8M12 3a14.5 14.5 0 010 18M12 3a14.5 14.5 0 000 18" />
+                        </svg>
+                        <span>Import from Browser</span>
+                    </a>
+                    <a href="/analytics"
+                        class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-xs font-medium text-g-black hover:bg-[#F3F4F6] hover:text-g-blue transition-colors">
+                        <svg class="w-4 h-4 text-g-gray flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                d="M4 19h16M7 16v-5M12 16V8M17 16v-3" />
+                        </svg>
+                        <span>Analytics</span>
+                    </a>
                 </div>
             </div>
         </aside>
