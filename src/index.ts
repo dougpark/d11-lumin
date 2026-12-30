@@ -51,8 +51,6 @@ import importPinboardHtml from './client/import-pinboard.html'
 // @ts-expect-error — text module loaded by Wrangler rule
 import importBrowserHtml from './client/import-browser.html'
 // @ts-expect-error — text module loaded by Wrangler rule
-import newsHtml from './client/news.html'
-// @ts-expect-error — text module loaded by Wrangler rule
 import adminHtml from './client/admin.html'
 // @ts-expect-error — text module loaded by Wrangler rule
 import analyticsHtml from './client/analytics.html'
@@ -1940,12 +1938,12 @@ const serveBuiltPageAs = (assetPath: string) => async (c: Context<{ Bindings: En
   return new Response(res.body, res)
 }
 const serveBookmarksPage = serveBuiltPageAs('/bookmarks')
+const serveNewsPage = serveBuiltPageAs('/news')
 
 const exploreNavSlot = `<div class="hidden sm:flex items-center rounded-full border border-g-border bg-[#F8F9FA] p-0.5 gap-0.5 flex-shrink-0"><button id="btn-mine" onclick="setMode('personal')" class="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full transition-colors">Mine</button><button id="btn-all" onclick="setMode('community')" class="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full transition-colors">All</button></div>`
 const exploreHeader = renderHeader({ activePage: 'explore', pageTitle: 'Explore', searchPlaceholder: 'Filter tags', navTopTitle: 'Top tags', showAdd: false, dropdownItems: 'compact', showMobileFooter: true, navSlot: exploreNavSlot })
 const hexploreHeader = renderHeader({ activePage: 'explore', pageTitle: 'HExplore', searchPlaceholder: 'Filter tags', navTopTitle: 'Top tags', showAdd: false, dropdownItems: 'compact', showMobileFooter: true, navSlot: exploreNavSlot })
 
-const newsHeader = renderHeader({ activePage: 'news', pageTitle: 'News', searchPlaceholder: 'Filter topics', navTopTitle: 'All topics', showAdd: false, dropdownItems: 'compact', showMobileFooter: true })
 app.get('/', (c) => {
   const authParam = c.req.query('auth')
   if (authParam === 'login' || authParam === 'register') {
@@ -1967,8 +1965,9 @@ app.get('/he/:dashboardTag', (c) => c.html((hexploreHtml as string).replace('%%H
 app.get('/h/:bookmarkId', (c) => c.html(homepageHtml as string))
 app.get('/m/:bookmarkId', (c) => c.html(mobileHtml as string))
 app.get('/:handle/share/:tag', (c) => c.html(shareTagHtml as string))
-app.get('/n', (c) => c.html((newsHtml as string).replace('%%HEADER%%', newsHeader)))
-app.get('/n/:tag', (c) => c.html((newsHtml as string).replace('%%HEADER%%', newsHeader)))
+app.get('/n', serveNewsPage)
+app.get('/n/:tag', serveNewsPage)
+app.get('/news', serveNewsPage)
 app.get('/import/pinboard', (c) => c.html(importPinboardHtml as string))
 app.get('/import/browser', (c) => c.html(importBrowserHtml as string))
 app.get('/admin', (c) => c.html(adminHtml as string))

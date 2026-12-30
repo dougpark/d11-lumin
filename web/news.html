@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>News — Lumin</title>
+    <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+    <script src="/vendor/suite-menu.js"></script>
+    <script type="module" src="./news.ts"></script>
+    <style>
+        .card-glow {
+            transition: box-shadow 0.18s ease, border-color 0.18s ease;
+        }
+
+        .card-glow:hover {
+            box-shadow: 0 0 0 2px #4285F4, 0 8px 28px rgba(66, 133, 244, 0.12);
+            border-color: #4285F4 !important;
+        }
+    </style>
+</head>
+
+<body class="bg-[#F0F2F5] font-sans text-g-black antialiased min-h-dvh flex flex-col">
+
+    <!-- Unified Sticky Lumin Header (uncramped on mobile, Suite Menu always visible) -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-g-border">
+        <div class="max-w-7xl mx-auto h-16 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+            <!-- Left: Brand + Page Title -->
+            <div class="flex items-center gap-2 min-w-0">
+                <a href="/start" class="flex-shrink-0">
+                    <img src="/lumin_navbar_650.jpeg" alt="Lumin" class="h-7 sm:h-8 w-auto">
+                </a>
+                <div class="min-w-0 hidden sm:block">
+                    <h1 id="page-title" class="text-base font-semibold text-g-black leading-tight truncate">News</h1>
+                    <p id="header-user-name" class="text-xs text-g-gray truncate">RSS Reader</p>
+                </div>
+            </div>
+
+            <!-- Center: Desktop Search Bar -->
+            <div class="hidden md:block flex-1 max-w-md mx-2 relative">
+                <svg class="w-4 h-4 text-g-gray/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
+                </svg>
+                <input id="search-desktop" type="search" placeholder="Search articles…"
+                    class="w-full bg-[#F3F4F6] focus:bg-white border border-transparent focus:border-g-blue rounded-full pl-9 pr-4 py-1.5 text-sm text-g-black focus:outline-none transition-colors">
+            </div>
+
+            <!-- Right: Feed/Topics switcher + Mobile Search + Suite Menu -->
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+                <div class="inline-flex items-center rounded-full bg-[#F3F4F6] p-0.5 text-xs">
+                    <button id="btn-view-feed" type="button"
+                        class="px-3 py-1 rounded-full font-semibold bg-white text-g-black shadow-xs transition-colors">Feed</button>
+                    <button id="btn-view-topics" type="button"
+                        class="px-3 py-1 rounded-full font-medium text-g-gray hover:text-g-black transition-colors">Topics</button>
+                </div>
+
+                <button id="btn-mobile-search" type="button"
+                    class="md:hidden p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                    aria-label="Toggle search" title="Search news">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
+                    </svg>
+                </button>
+
+                <div class="relative">
+                    <button id="btn-suite-menu" type="button"
+                        class="p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                        aria-label="Open suite navigation" title="Suite navigation" aria-expanded="false">
+                        <svg class="w-5 h-5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                        </svg>
+                    </button>
+                    <div id="suite-menu"
+                        class="hidden absolute right-0 top-10 bg-white border border-g-border rounded-[12px] shadow-lg w-56 p-2 z-50">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Expandable Row 2 Mobile Search Bar -->
+        <div id="mobile-search-bar" class="hidden md:hidden px-3 pb-3 pt-2 border-t border-g-border/50 bg-white">
+            <div class="relative">
+                <svg class="w-4 h-4 text-g-gray/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
+                </svg>
+                <input id="search-mobile" type="search" placeholder="Search articles…"
+                    class="w-full bg-[#F3F4F6] focus:bg-white border border-transparent focus:border-g-blue rounded-full pl-9 pr-4 py-2 text-sm text-g-black focus:outline-none transition-colors">
+            </div>
+        </div>
+    </header>
+
+    <!-- Feed Subheading (Feed view only) -->
+    <div id="feed-subheading" class="hidden sticky top-16 z-30 bg-white/90 backdrop-blur-sm border-b border-g-border">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2 min-w-0">
+                <button id="btn-source-drawer" type="button"
+                    class="lg:hidden inline-flex items-center gap-1.5 text-xs font-medium text-g-gray hover:text-g-blue border border-g-border hover:border-g-blue bg-white px-2.5 py-1 rounded-full transition-colors flex-shrink-0">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6h16M4 12h16M4 18h10" />
+                    </svg>
+                    <span>Sources</span>
+                </button>
+                <span id="feed-count" class="text-xs sm:text-sm text-g-gray truncate"></span>
+            </div>
+            <select id="feed-sort" aria-label="Sort articles"
+                class="text-xs font-medium border border-g-border rounded-full px-3 py-1.5 text-g-gray focus:outline-none focus:border-g-blue bg-white flex-shrink-0">
+                <option value="newest">Newest first</option>
+                <option value="website">Website</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Loading -->
+    <div id="loading" class="flex-1 flex items-center justify-center py-28 gap-3 text-g-gray text-sm">
+        <div class="spinner"></div>
+        <span>Loading news…</span>
+    </div>
+
+    <!-- Empty state -->
+    <div id="empty" class="hidden flex-1 text-center py-28 px-6">
+        <div class="w-14 h-14 bg-blue-50 rounded-[16px] flex items-center justify-center mx-auto mb-4 text-g-blue">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"
+                    d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z" />
+            </svg>
+        </div>
+        <p id="empty-headline" class="font-semibold text-g-black mb-1">No news yet</p>
+        <p id="empty-sub" class="text-sm text-g-gray">RSS feeds are ingested every 30 minutes. Check back soon.</p>
+        <button id="btn-empty-reset" type="button" class="mt-5 text-sm text-g-blue hover:underline">← Back to Feed</button>
+    </div>
+
+    <!-- Source Drawer Scrim (Mobile) -->
+    <div id="source-scrim" class="hidden fixed inset-0 bg-black/40 z-40 lg:hidden"></div>
+
+    <!-- Main Content -->
+    <main id="grid" class="hidden flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-7">
+        <div class="flex gap-6 items-start">
+            <!-- Sources Sidebar (Desktop sticky card / Mobile slide-over drawer) -->
+            <aside id="source-sidebar"
+                class="hidden fixed lg:sticky lg:top-30 inset-y-0 left-0 z-50 lg:z-auto w-72 lg:w-52 flex-shrink-0 -translate-x-full lg:translate-x-0 transition-transform duration-200 bg-white border-r lg:border border-g-border lg:rounded-[16px] shadow-2xl lg:shadow-xs max-h-dvh lg:max-h-[calc(100dvh-9rem)] flex-col overflow-hidden">
+                <div class="flex items-center justify-between px-4 py-3 border-b border-g-border/80">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-g-gray">Sources</span>
+                    <button id="btn-close-sources" type="button"
+                        class="lg:hidden p-1.5 rounded-full text-g-gray hover:bg-gray-100" aria-label="Close sources">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <div id="source-list" class="flex-1 overflow-y-auto p-2.5 flex flex-col gap-1"></div>
+            </aside>
+
+            <div class="flex-1 min-w-0">
+                <div id="card-grid"></div>
+            </div>
+        </div>
+    </main>
+
+</body>
+
+</html>
