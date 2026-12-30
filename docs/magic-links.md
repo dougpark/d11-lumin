@@ -1,4 +1,4 @@
-# To Do
+# Magic Links
 
 - Change Lumin login to use email codes and login link 
 - use same source-code as:
