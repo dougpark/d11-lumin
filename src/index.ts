@@ -65,8 +65,6 @@ import homepageHtml from './client/homepage.html'
 // @ts-expect-error — text module loaded by Wrangler rule
 import mobileHtml from './client/m.html'
 // @ts-expect-error — text module loaded by Wrangler rule
-import chatHtml from './client/chat.html'
-// @ts-expect-error — text module loaded by Wrangler rule
 import driveHtml from './client/drive.html'
 // @ts-expect-error — text module loaded by Wrangler rule
 import healthReportHtml from './client/health-report.html'
@@ -2124,7 +2122,6 @@ app.get('/rss.xml', async (c) => {
   c.header('Cache-Control', 'public, max-age=3600, s-maxage=3600')
   return c.body(rssXml)
 })
-app.get('/chat', (c) => c.html(chatHtml as string))
 app.get('/drive', (c) => c.html(driveHtml as string))
 // Vite-built pages (web/ → dist/). Re-wrap so the header middleware can mutate the response.
 const serveBuiltPage = async (c: Context<{ Bindings: Env; Variables: Variables }>) => {
@@ -2141,6 +2138,7 @@ app.get('/login', serveBuiltPage)
 app.get('/auth/verify', serveBuiltPageAs('/verify.html'))
 app.get('/verify', serveBuiltPage)
 app.get('/notes', serveBuiltPage)
+app.get('/chat', serveBuiltPage)
 app.get('/health', serveBuiltPage)
 app.get('/health/report', (c) => c.html(healthReportHtml as string))
 app.get('/food', serveBuiltPage)

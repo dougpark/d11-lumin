@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat — Lumin</title>
+    <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+    <script src="/vendor/suite-menu.js"></script>
+    <script type="module" src="./chat.ts"></script>
+    <style>
+        .chat-bubble-mine {
+            background: #E8F0FE;
+            color: #1F1F1F;
+            border: 1px solid #D2E3FC;
+            border-radius: 18px 18px 4px 18px;
+        }
+
+        .chat-bubble-mine a,
+        .chat-bubble-theirs a,
+        .chat-bubble-ai a {
+            color: #1A73E8;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+
+        .chat-bubble-theirs {
+            background: #F3F4F6;
+            color: #1F1F1F;
+            border: 1px solid transparent;
+            border-radius: 18px 18px 18px 4px;
+        }
+
+        .chat-bubble-ai {
+            background: #F6F0FF;
+            color: #1F1F1F;
+            border: 1px solid #E9D5FF;
+            border-radius: 18px 18px 18px 4px;
+        }
+    </style>
+</head>
+
+<body class="bg-[#F0F2F5] font-sans text-g-black antialiased h-dvh overflow-hidden flex flex-col">
+
+    <!-- Unified Sticky Lumin Header -->
+    <header class="flex-shrink-0 z-40 bg-white/95 backdrop-blur-md border-b border-g-border">
+        <div class="h-16 px-3 sm:px-5 flex items-center gap-2 sm:gap-3">
+            <!-- Mobile/tablet channels drawer button -->
+            <button id="btn-mobile-channels" type="button"
+                class="lg:hidden p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                title="Channels" aria-label="Open channels">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M4 6h16M4 12h16M4 18h10" />
+                </svg>
+            </button>
+
+            <!-- Desktop channels sidebar toggle -->
+            <button id="btn-toggle-channels" type="button"
+                class="hidden lg:inline-flex p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                title="Toggle channels sidebar" aria-label="Toggle channels sidebar">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M4 6h16M4 12h10M4 18h16" />
+                </svg>
+            </button>
+
+            <!-- Brand -->
+            <a href="/start" class="flex-shrink-0">
+                <img src="/lumin_navbar_650.jpeg" alt="Lumin" class="h-8 w-auto">
+            </a>
+            <div class="min-w-0 hidden sm:block">
+                <h1 class="text-base font-semibold text-g-black leading-tight truncate">Chat</h1>
+                <p id="header-user-name" class="text-xs text-g-gray truncate">Loading…</p>
+            </div>
+
+            <!-- Search bar -->
+            <div class="flex-1 max-w-md mx-auto relative">
+                <svg class="w-4 h-4 text-g-gray/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
+                </svg>
+                <input id="chat-search" type="search" placeholder="Search channel…"
+                    class="w-full bg-[#F3F4F6] focus:bg-white border border-transparent focus:border-g-blue rounded-full pl-9 pr-4 py-1.5 text-sm text-g-black focus:outline-none transition-colors">
+            </div>
+
+            <!-- Admin Reports button -->
+            <button id="btn-reports" type="button"
+                class="hidden flex-shrink-0 inline-flex items-center gap-1.5 border border-g-border hover:border-g-blue text-g-gray hover:text-g-blue text-xs font-medium px-3 py-1.5 rounded-full transition-colors">
+                Reports
+            </button>
+
+            <!-- Suite menu -->
+            <div class="relative flex-shrink-0">
+                <button id="btn-suite-menu" type="button"
+                    class="p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                    aria-label="Open suite navigation" title="Suite navigation" aria-expanded="false">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                    </svg>
+                </button>
+                <div id="suite-menu"
+                    class="hidden absolute right-0 top-10 bg-white border border-g-border rounded-[12px] shadow-lg w-56 p-2 z-50">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Loading state -->
+    <div id="loading" class="flex-1 flex items-center justify-center gap-3 text-g-gray text-sm">
+        <div class="spinner"></div>
+        <span>Loading chat…</span>
+    </div>
+
+    <!-- Mobile / Tablet Channels Drawer Scrim -->
+    <div id="channels-scrim" class="hidden fixed inset-0 bg-black/30 z-40 lg:hidden"></div>
+
+    <!-- 2-Pane Workspace -->
+    <div id="workspace" class="hidden flex-1 min-h-0 flex overflow-hidden relative">
+
+        <!-- PANE 1: Channels Sidebar -->
+        <aside id="pane-channels"
+            class="fixed lg:static inset-y-0 left-0 z-50 lg:z-auto w-64 lg:w-60 flex-shrink-0 bg-white border-r border-g-border flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-g-border/70">
+                <span class="text-xs font-semibold uppercase tracking-wider text-g-gray">Channels</span>
+                <button id="btn-close-channels" type="button"
+                    class="lg:hidden p-1 rounded-full text-g-gray hover:bg-gray-100" aria-label="Close channels">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <nav id="channels-list" class="flex-1 overflow-y-auto p-2.5 space-y-1"></nav>
+            <div class="px-4 py-3 border-t border-g-border/70 text-[11px] text-g-gray/80">
+                Messages in <span class="font-medium text-purple-700">#ai</span> trigger a Lumin AI reply.
+            </div>
+        </aside>
+
+        <!-- PANE 2: Messages + Composer -->
+        <main class="flex-1 min-w-0 flex flex-col bg-[#E8ECF1] sm:p-4 min-h-0">
+            <div class="max-w-4xl w-full mx-auto flex-1 min-h-0 bg-white sm:border sm:border-g-border sm:rounded-[20px] sm:shadow-xs flex flex-col overflow-hidden relative">
+                <!-- Channel subheader -->
+                <div class="flex-shrink-0 bg-white border-b border-g-border/80 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <h2 id="channel-title" class="text-sm sm:text-base font-semibold text-g-black truncate">#general</h2>
+                        <span id="channel-ai-pill"
+                            class="hidden text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200/80">AI</span>
+                        <span id="status-text" class="text-xs text-g-gray">Loading…</span>
+                    </div>
+
+                    <!-- Sort pills -->
+                    <div id="sort-pills" class="flex items-center gap-1">
+                        <button type="button" data-sort="date"
+                            class="sort-btn text-[11px] font-medium px-2.5 py-1 rounded-full border border-g-blue text-g-blue bg-blue-50/70">Recent</button>
+                        <button type="button" data-sort="popularity"
+                            class="sort-btn text-[11px] font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray bg-white hover:border-g-blue">Popular</button>
+                        <button id="sort-relevance-btn" type="button" data-sort="relevance"
+                            class="hidden sort-btn text-[11px] font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray bg-white hover:border-g-blue">Relevant</button>
+                    </div>
+                </div>
+
+                <!-- Messages Scroll Container -->
+                <div id="messages-scroll" class="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 bg-white">
+                    <div id="load-older-wrap" class="hidden text-center mb-4">
+                        <button id="btn-load-older" type="button"
+                            class="text-xs font-medium text-g-gray hover:text-g-blue bg-[#F8F9FA] border border-g-border hover:border-g-blue px-4 py-1.5 rounded-full transition-colors">
+                            Load older messages
+                        </button>
+                    </div>
+                    <div id="messages-list"></div>
+                </div>
+
+                <!-- Floating New Messages Badge -->
+                <button id="btn-new-messages" type="button"
+                    class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 z-20 bg-g-blue hover:bg-blue-600 text-white text-xs font-semibold px-4 py-1.5 rounded-full shadow-md transition-colors">
+                    New messages ↓
+                </button>
+
+                <!-- Composer -->
+                <div class="flex-shrink-0 bg-[#FAFAFA] border-t border-g-border/80 px-3 sm:px-5 py-3">
+                    <form id="composer-form" class="relative">
+                        <!-- Emoji Picker Popover -->
+                        <div id="emoji-picker"
+                            class="hidden absolute bottom-14 left-0 z-30 bg-white border border-g-border rounded-[16px] shadow-lg p-2.5 w-72 grid grid-cols-8 gap-1">
+                        </div>
+
+                        <div class="flex items-end gap-2 bg-white border border-g-border focus-within:border-g-blue rounded-[20px] px-2.5 py-1.5 transition-colors">
+                            <button id="btn-emoji" type="button" aria-label="Insert emoji" aria-expanded="false"
+                                class="flex-shrink-0 p-1.5 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <circle cx="12" cy="12" r="10" stroke-width="2" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01" />
+                                </svg>
+                            </button>
+
+                            <textarea id="message-input" rows="1" maxlength="4000" placeholder="Message #general…"
+                                class="flex-1 bg-transparent border-0 resize-none text-sm text-g-black placeholder:text-gray-400 focus:outline-none py-1.5 max-h-28 leading-snug"></textarea>
+
+                            <button id="btn-send" type="submit"
+                                class="flex-shrink-0 bg-g-blue hover:bg-blue-600 disabled:opacity-40 text-white text-xs sm:text-sm font-medium px-4 py-1.5 rounded-full transition-colors">
+                                Send
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Voter Tooltip Popover -->
+    <div id="voter-popover"
+        class="hidden fixed z-50 bg-g-black text-white text-xs rounded-[10px] px-3 py-2 shadow-lg max-w-xs pointer-events-none">
+    </div>
+
+    <!-- Admin Reports Modal -->
+    <div id="modal-reports" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+        <div class="bg-white border border-g-border rounded-[20px] w-full max-w-xl p-6 shadow-xl flex flex-col max-h-[80dvh]">
+            <div class="flex items-center justify-between mb-3">
+                <div>
+                    <h3 class="text-base font-semibold text-g-black">Reported Messages</h3>
+                    <p class="text-xs text-g-gray">Hide or unhide messages flagged by members.</p>
+                </div>
+                <button id="btn-close-reports" type="button"
+                    class="p-1.5 rounded-full text-g-gray hover:bg-gray-100" aria-label="Close reports">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div id="reports-list" class="flex-1 overflow-y-auto space-y-2.5 min-h-[140px]"></div>
+        </div>
+    </div>
+
+</body>
+
+</html>
