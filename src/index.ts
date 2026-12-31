@@ -121,10 +121,14 @@ const CSP_POLICY = [
 
 app.use('*', async (c, next) => {
   await next()
+  const allowSameOriginFrame = c.req.path === '/api/drive/download'
   c.header('X-Content-Type-Options', 'nosniff')
   c.header('Referrer-Policy', 'strict-origin-when-cross-origin')
-  c.header('X-Frame-Options', 'DENY')
-  c.header('Content-Security-Policy-Report-Only', CSP_POLICY)
+  c.header('X-Frame-Options', allowSameOriginFrame ? 'SAMEORIGIN' : 'DENY')
+  c.header(
+    'Content-Security-Policy-Report-Only',
+    allowSameOriginFrame ? CSP_POLICY.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP_POLICY,
+  )
 })
 
 // ─── blog.d11cloud.com isolation ──────────────────────────────────────────────
