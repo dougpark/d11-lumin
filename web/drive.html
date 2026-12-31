@@ -277,15 +277,32 @@
         </div>
     </div>
 
-    <!-- Modal: File Viewer (Image / Markdown / Text) -->
-    <div id="modal-viewer" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-6">
-        <div class="bg-white border border-g-border rounded-[20px] w-full max-w-4xl max-h-[90dvh] shadow-2xl flex flex-col overflow-hidden">
-            <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-g-border bg-[#FAFAFA]">
-                <h3 id="viewer-title" class="text-sm font-semibold text-g-black truncate"></h3>
-                <div class="flex items-center gap-2 flex-shrink-0">
+    <!-- Modal: Universal File Lightbox -->
+    <div id="modal-viewer" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-6">
+        <div class="bg-white border border-g-border rounded-[20px] w-full max-w-5xl max-h-[92dvh] shadow-2xl flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-g-border bg-[#FAFAFA]">
+                <div class="min-w-0">
+                    <h3 id="viewer-title" class="text-sm font-semibold text-g-black truncate"></h3>
+                    <p id="viewer-meta" class="text-[11px] text-g-gray truncate"></p>
+                </div>
+                <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+                    <button id="viewer-prev" type="button" title="Previous file (←)"
+                        class="hidden p-1.5 rounded-full border border-g-border bg-white text-g-gray hover:text-g-black hover:border-g-blue transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                        </svg>
+                    </button>
+                    <button id="viewer-next" type="button" title="Next file (→)"
+                        class="hidden p-1.5 rounded-full border border-g-border bg-white text-g-gray hover:text-g-black hover:border-g-blue transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                        </svg>
+                    </button>
                     <a id="viewer-open-raw" href="#" target="_blank" rel="noopener noreferrer"
-                        class="hidden text-xs font-medium text-g-blue hover:underline">Open raw ↗</a>
-                    <button id="btn-close-viewer" type="button"
+                        class="hidden text-xs font-medium text-g-blue hover:underline px-2 py-1">Open ↗</a>
+                    <a id="viewer-download" href="#" download
+                        class="text-xs font-medium bg-g-blue hover:bg-blue-600 text-white px-3.5 py-1.5 rounded-full transition-colors">Download</a>
+                    <button id="btn-close-viewer" type="button" title="Close (Esc)"
                         class="p-1.5 rounded-full text-g-gray hover:bg-gray-200/70">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -294,7 +311,7 @@
                     </button>
                 </div>
             </div>
-            <div id="viewer-body" class="flex-1 overflow-auto p-4 sm:p-6 bg-white"></div>
+            <div id="viewer-body" class="flex-1 overflow-auto p-4 sm:p-6 bg-[#F8F9FA] flex flex-col"></div>
         </div>
     </div>
 

@@ -94,8 +94,32 @@ const INLINE_SAFE_IMAGE_TYPES = new Set([
     'image/avif',
 ])
 
+// Content-types safe to stream inline inside the Drive lightbox (raster images,
+// PDFs, and standard audio/video formats). Still excludes SVG, HTML, JS, XML, etc.
+const INLINE_SAFE_PREVIEW_TYPES = new Set([
+    ...INLINE_SAFE_IMAGE_TYPES,
+    'application/pdf',
+    'audio/mpeg',
+    'audio/mp4',
+    'audio/x-m4a',
+    'audio/ogg',
+    'audio/wav',
+    'audio/webm',
+    'audio/aac',
+    'audio/flac',
+    'video/mp4',
+    'video/webm',
+    'video/ogg',
+    'video/quicktime',
+])
+
 function isInlineSafeImageType(contentType: string): boolean {
     return INLINE_SAFE_IMAGE_TYPES.has(contentType.toLowerCase().trim())
+}
+
+function isInlineSafePreviewType(contentType: string): boolean {
+    const base = contentType.split(';')[0]?.toLowerCase().trim() ?? ''
+    return INLINE_SAFE_PREVIEW_TYPES.has(base)
 }
 
 function buildDriveAttachmentMarkdown(filename: string, contentType: string, url: string): string {
@@ -137,15 +161,15 @@ drive.get('/download', async (c) => {
     const object = await c.env.ATTACHMENTS.get(item.url)
     if (!object || !object.body) return c.json({ error: 'Attachment payload missing' }, 404)
 
-    // Only ever render known-safe raster image types inline; everything else
-    // (including SVG, which can embed <script>) is always forced to download
-    // regardless of the caller-supplied ?inline= param or the stored content-type.
-    const inline = c.req.query('inline') === '1' && isInlineSafeImageType(item.content_type || '')
+    // Only ever render known-safe preview types inline (raster images, PDF, audio,
+    // video); everything else (including SVG and HTML) is always forced to download.
+    const inline = c.req.query('inline') === '1' && isInlineSafePreviewType(item.content_type || '')
     const safeFilename = (item.filename || 'download').replace(/"/g, '')
 
     c.header('Content-Type', item.content_type || 'application/octet-stream')
     c.header('Content-Length', String(item.size ?? 0))
     c.header('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${safeFilename}"`)
+    c.header('X-Content-Type-Options', 'nosniff')
     c.header('Cache-Control', 'no-store')
     return c.body(object.body)
 })

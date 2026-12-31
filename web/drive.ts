@@ -76,6 +76,7 @@ const state = {
     renameTargetId: null as number | null,
     moveTargetItem: null as DriveItem | null,
     moveDestinations: [] as DriveItem[],
+    viewerItem: null as DriveItem | null,
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null
@@ -110,6 +111,11 @@ function setStatus(text: string): void {
 
 function isImage(ct?: string | null): boolean {
     return Boolean(ct && ct.toLowerCase().startsWith('image/'))
+}
+
+function isInlineSafeImage(ct?: string | null): boolean {
+    const base = (ct || '').split(';')[0]?.toLowerCase().trim() ?? ''
+    return base === 'image/png' || base === 'image/jpeg' || base === 'image/webp' || base === 'image/gif' || base === 'image/avif'
 }
 
 function isAudio(ct?: string | null): boolean {
@@ -570,6 +576,68 @@ async function downloadItem(item: DriveItem): Promise<void> {
     a.remove()
 }
 
+const MAX_TEXT_PREVIEW_BYTES = 2 * 1024 * 1024
+
+function closeViewer(): void {
+    state.viewerItem = null
+    el('#viewer-body').innerHTML = ''
+    el('#modal-viewer').classList.add('hidden')
+}
+
+function getViewerSiblings(): DriveItem[] {
+    return getSortedItems().filter((it) => it.kind === 'file' && Boolean(it.drive_item_id))
+}
+
+function updateViewerNav(): void {
+    const prevBtn = el<HTMLButtonElement>('#viewer-prev')
+    const nextBtn = el<HTMLButtonElement>('#viewer-next')
+    const siblings = getViewerSiblings()
+    const idx = state.viewerItem ? siblings.findIndex((it) => isSameItem(it, state.viewerItem)) : -1
+    const showNav = siblings.length > 1 && idx !== -1
+    prevBtn.classList.toggle('hidden', !showNav)
+    nextBtn.classList.toggle('hidden', !showNav)
+    if (showNav) {
+        prevBtn.disabled = idx <= 0
+        nextBtn.disabled = idx >= siblings.length - 1
+        prevBtn.classList.toggle('opacity-40', prevBtn.disabled)
+        nextBtn.classList.toggle('opacity-40', nextBtn.disabled)
+    }
+}
+
+async function stepViewer(delta: -1 | 1): Promise<void> {
+    if (!state.viewerItem) return
+    const siblings = getViewerSiblings()
+    const idx = siblings.findIndex((it) => isSameItem(it, state.viewerItem))
+    const next = siblings[idx + delta]
+    if (next) await viewItem(next)
+}
+
+function renderUnsupportedPreview(
+    bodyEl: HTMLElement,
+    item: DriveItem,
+    urls: { url: string; filename: string },
+    message = 'Preview is not supported for this file type.',
+): void {
+    const typeLabel = item.content_type || 'Unknown file type'
+    const sizeLabel = formatBytes(item.size)
+    bodyEl.innerHTML = `
+        <div class="m-auto w-full max-w-md bg-white border border-g-border rounded-[16px] p-6 sm:p-8 text-center shadow-xs">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-[14px] bg-gray-100 text-g-gray flex items-center justify-center">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                        d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                </svg>
+            </div>
+            <p class="text-sm font-semibold text-g-black break-words">${escHtml(item.display_name)}</p>
+            <p class="text-xs text-g-gray mt-1">${escHtml(typeLabel)} · ${escHtml(sizeLabel)}</p>
+            <p class="text-xs text-g-gray mt-4">${escHtml(message)}</p>
+            <a href="${escHtml(urls.url)}" download="${escHtml(urls.filename)}"
+                class="inline-flex items-center gap-2 mt-5 text-xs font-semibold bg-g-blue hover:bg-blue-600 text-white px-5 py-2.5 rounded-full transition-colors">
+                Download File
+            </a>
+        </div>`
+}
+
 async function viewItem(item: DriveItem): Promise<void> {
     if (item.kind === 'folder') {
         if (item.virtual_key === 'attachments') {
@@ -597,53 +665,97 @@ async function viewItem(item: DriveItem): Promise<void> {
     const urls = await getSignedUrls(item.drive_item_id)
     if (!urls) return
 
-    if (isAudio(item.content_type)) {
-        el<HTMLElement>('#audio-title').textContent = item.display_name
-        const player = el<HTMLAudioElement>('#audio-player')
-        player.src = urls.inline_url
-        el<HTMLElement>('#audio-bar').classList.remove('hidden')
-        void player.play().catch(() => null)
-        return
-    }
-
-    if (isPdf(item.content_type) || isVideo(item.content_type)) {
-        window.open(urls.inline_url, '_blank', 'noopener,noreferrer')
-        return
-    }
-
     const modal = el<HTMLElement>('#modal-viewer')
     const titleEl = el<HTMLElement>('#viewer-title')
+    const metaEl = el<HTMLElement>('#viewer-meta')
     const bodyEl = el<HTMLElement>('#viewer-body')
     const rawLink = el<HTMLAnchorElement>('#viewer-open-raw')
+    const downloadLink = el<HTMLAnchorElement>('#viewer-download')
 
+    state.viewerItem = item
     titleEl.textContent = item.display_name
-    rawLink.href = urls.inline_url
-    rawLink.classList.remove('hidden')
+    metaEl.textContent = [item.content_type || 'File', formatBytes(item.size)].join(' · ')
+    downloadLink.href = urls.url
+    downloadLink.download = urls.filename
+    rawLink.classList.add('hidden')
+    updateViewerNav()
+    modal.classList.remove('hidden')
 
-    if (isImage(item.content_type)) {
-        bodyEl.innerHTML = `<img src="${escHtml(urls.inline_url)}" alt="${escHtml(item.display_name)}" class="max-h-[75dvh] mx-auto rounded-[12px] object-contain">`
-        modal.classList.remove('hidden')
+    if (isInlineSafeImage(item.content_type)) {
+        rawLink.href = urls.inline_url
+        rawLink.classList.remove('hidden')
+        bodyEl.innerHTML = `<div class="m-auto flex items-center justify-center w-full">
+            <img id="viewer-img" src="${escHtml(urls.inline_url)}" alt="${escHtml(item.display_name)}"
+                class="max-h-[78dvh] max-w-full rounded-[12px] object-contain shadow-xs bg-white">
+        </div>`
+        el<HTMLImageElement>('#viewer-img').addEventListener('error', () => {
+            renderUnsupportedPreview(bodyEl, item, urls, 'Your browser could not display this image format inline.')
+        })
+        return
+    }
+
+    if (isPdf(item.content_type)) {
+        rawLink.href = urls.inline_url
+        rawLink.classList.remove('hidden')
+        bodyEl.innerHTML = `
+            <iframe src="${escHtml(urls.inline_url)}" title="${escHtml(item.display_name)}"
+                class="w-full h-[76dvh] rounded-[12px] border border-g-border bg-white"></iframe>
+            <p class="text-[11px] text-g-gray text-center mt-2">
+                On mobile browsers, tap <a href="${escHtml(urls.inline_url)}" target="_blank" rel="noopener noreferrer" class="text-g-blue hover:underline">Open ↗</a> for full multi-page PDF viewing.
+            </p>`
+        return
+    }
+
+    if (isVideo(item.content_type)) {
+        rawLink.href = urls.inline_url
+        rawLink.classList.remove('hidden')
+        bodyEl.innerHTML = `<div class="m-auto flex items-center justify-center w-full">
+            <video id="viewer-video" controls playsinline src="${escHtml(urls.inline_url)}"
+                class="max-h-[78dvh] max-w-full rounded-[12px] bg-black shadow-xs"></video>
+        </div>`
+        el<HTMLVideoElement>('#viewer-video').addEventListener('error', () => {
+            renderUnsupportedPreview(bodyEl, item, urls, 'Your browser could not play this video format inline.')
+        })
+        return
+    }
+
+    if (isAudio(item.content_type)) {
+        rawLink.href = urls.inline_url
+        rawLink.classList.remove('hidden')
+        bodyEl.innerHTML = `
+            <div class="m-auto w-full max-w-md bg-white border border-g-border rounded-[16px] p-6 text-center shadow-xs">
+                <p class="text-sm font-semibold text-g-black break-words mb-4">${escHtml(item.display_name)}</p>
+                <audio controls autoplay src="${escHtml(urls.inline_url)}" class="w-full"></audio>
+            </div>`
         return
     }
 
     if (isMarkdown(item.content_type, item.display_name)) {
-        bodyEl.innerHTML = '<p class="text-xs text-g-gray">Loading preview…</p>'
-        modal.classList.remove('hidden')
+        if ((item.size ?? 0) > MAX_TEXT_PREVIEW_BYTES) {
+            renderUnsupportedPreview(bodyEl, item, urls, 'This file is too large to preview inline.')
+            return
+        }
+        bodyEl.innerHTML = '<p class="text-xs text-g-gray m-auto">Loading preview…</p>'
         const text = await fetch(urls.inline_url).then((r) => r.text())
+        if (!isSameItem(state.viewerItem, item)) return
         const html = marked.parse(text, { breaks: true, gfm: true })
-        bodyEl.innerHTML = `<div class="markdown-body">${typeof html === 'string' ? html : ''}</div>`
+        bodyEl.innerHTML = `<div class="markdown-body bg-white border border-g-border rounded-[12px] p-5">${typeof html === 'string' ? html : ''}</div>`
         return
     }
 
     if (isTextPreviewable(item.content_type, item.display_name)) {
-        bodyEl.innerHTML = '<p class="text-xs text-g-gray">Loading file…</p>'
-        modal.classList.remove('hidden')
+        if ((item.size ?? 0) > MAX_TEXT_PREVIEW_BYTES) {
+            renderUnsupportedPreview(bodyEl, item, urls, 'This file is too large to preview inline.')
+            return
+        }
+        bodyEl.innerHTML = '<p class="text-xs text-g-gray m-auto">Loading file…</p>'
         const text = await fetch(urls.inline_url).then((r) => r.text())
-        bodyEl.innerHTML = `<pre class="text-xs font-mono text-g-black bg-[#F8F9FA] border border-g-border rounded-[12px] p-4 overflow-x-auto whitespace-pre-wrap break-words">${escHtml(text)}</pre>`
+        if (!isSameItem(state.viewerItem, item)) return
+        bodyEl.innerHTML = `<pre class="text-xs font-mono text-g-black bg-white border border-g-border rounded-[12px] p-4 overflow-x-auto whitespace-pre-wrap break-words">${escHtml(text)}</pre>`
         return
     }
 
-    await downloadItem(item)
+    renderUnsupportedPreview(bodyEl, item, urls)
 }
 
 async function deleteItem(item: DriveItem): Promise<void> {
@@ -1051,9 +1163,23 @@ function bindEvents(): void {
     })
 
     // Viewer & Audio player close
-    el('#btn-close-viewer').addEventListener('click', () => el('#modal-viewer').classList.add('hidden'))
+    el('#btn-close-viewer').addEventListener('click', closeViewer)
     el('#modal-viewer').addEventListener('click', (e) => {
-        if (e.target === e.currentTarget) el('#modal-viewer').classList.add('hidden')
+        if (e.target === e.currentTarget) closeViewer()
+    })
+    el('#viewer-prev').addEventListener('click', () => { void stepViewer(-1) })
+    el('#viewer-next').addEventListener('click', () => { void stepViewer(1) })
+    document.addEventListener('keydown', (e) => {
+        if (!state.viewerItem) return
+        if (e.key === 'Escape') {
+            closeViewer()
+        } else if (e.key === 'ArrowLeft') {
+            e.preventDefault()
+            void stepViewer(-1)
+        } else if (e.key === 'ArrowRight') {
+            e.preventDefault()
+            void stepViewer(1)
+        }
     })
     el('#btn-close-audio').addEventListener('click', () => {
         const p = el<HTMLAudioElement>('#audio-player')
