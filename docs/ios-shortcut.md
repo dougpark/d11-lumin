@@ -29,9 +29,10 @@ Save bookmarks directly from the iOS or macOS Share Sheet (Safari, Chrome, X, Re
 
 ### 3. Use from iOS Safari
 1. Open any webpage in **Safari** (or another app with a URL).
+   - **Optional — capture highlighted text:** Highlight a passage on the page first, then use **Safari's bottom toolbar Share button** (not the floating *"Share…"* option in the text-selection popup). The highlighted text is saved to the bookmark's description (`short_description`).
 2. Tap the **Share** button.
 3. Scroll down and tap **SaveToLumin** (you can pin it to Favorites via **Edit Actions...**).
-4. On the first run, iOS will ask permission to send data to `d11.me` — tap **Always Allow**.
+4. On the first run, iOS will ask permission to read the Safari webpage and send data to `d11.me` — tap **Always Allow**.
 5. You will receive a **"Saved to Lumin"** notification with the page title, and the bookmark will appear in Lumin Bookmarks.
    - If the URL is already saved, you will see **`Could not save: url already exists`**.
 
