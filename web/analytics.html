@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics — Lumin</title>
+    <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Lumin" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+    <script src="/vendor/suite-menu.js"></script>
+    <script type="module" src="./analytics.ts"></script>
+</head>
+
+<body class="bg-[#F0F2F5] font-sans text-g-black antialiased min-h-dvh">
+
+    <!-- Unified Sticky Lumin Header -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-g-border">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-3">
+            <a href="/start" class="flex-shrink-0">
+                <img src="/lumin_navbar_650.jpeg" alt="Lumin" class="h-8 w-auto">
+            </a>
+            <div class="min-w-0 flex-1">
+                <h1 class="text-base font-semibold text-g-black leading-tight truncate">Lumin Analytics</h1>
+                <p id="header-user-name" class="text-xs text-g-gray truncate">Loading user…</p>
+            </div>
+            <div class="relative flex-shrink-0">
+                <button id="btn-suite-menu" type="button"
+                    class="p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                    aria-label="Open suite navigation" title="Suite navigation" aria-expanded="false">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                    </svg>
+                </button>
+                <div id="suite-menu"
+                    class="hidden absolute right-0 top-10 bg-white border border-g-border rounded-[12px] shadow-lg w-56 p-2 z-50">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div id="loading" class="flex items-center justify-center py-40 gap-3 text-g-gray text-sm">
+        <div class="spinner"></div>
+        <span>Loading analytics…</span>
+    </div>
+
+    <div id="error-state" class="hidden text-center py-40 px-6">
+        <p class="font-semibold text-g-black mb-1">Could not load analytics</p>
+        <p class="text-sm text-g-gray" id="error-msg">Please check your login and try again.</p>
+        <a href="/" class="mt-6 inline-block text-sm text-g-blue hover:underline">← Back to Bookmarks</a>
+    </div>
+
+    <main id="content" class="hidden max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+        <div>
+            <h2 class="text-lg font-semibold text-g-black">Your Bookmark Analytics</h2>
+            <p id="analytics-user-scope" class="text-xs text-g-gray mt-0.5">Showing stats for your account only.</p>
+        </div>
+
+        <div id="analytics-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+        <section class="bg-white border border-g-border rounded-[16px] p-5 sm:p-6">
+            <h2 class="text-sm font-semibold text-g-black mb-4">Data Completeness</h2>
+            <div id="analytics-completeness" class="space-y-2.5"></div>
+        </section>
+
+        <section class="bg-white border border-g-border rounded-[16px] p-5 sm:p-6">
+            <h2 class="text-sm font-semibold text-g-black mb-4">Status Breakdown</h2>
+            <div id="analytics-status" class="flex gap-3 flex-wrap"></div>
+        </section>
+
+        <section class="bg-white border border-g-border rounded-[16px] p-5 sm:p-6">
+            <h2 class="text-sm font-semibold text-g-black mb-1">Description Length Distribution</h2>
+            <p class="text-xs text-g-gray mb-4">Characters in your short_description notes</p>
+            <canvas id="chart-desc-len" width="640" height="200" class="w-full rounded-[10px]"></canvas>
+        </section>
+
+        <section class="bg-white border border-g-border rounded-[16px] p-5 sm:p-6">
+            <h2 class="text-sm font-semibold text-g-black mb-1">AI Summary Length Distribution</h2>
+            <p class="text-xs text-g-gray mb-4">Characters in the AI-generated summaries</p>
+            <canvas id="chart-ai-len" width="640" height="200" class="w-full rounded-[10px]"></canvas>
+        </section>
+
+        <section class="bg-white border border-g-border rounded-[16px] p-5 sm:p-6">
+            <h2 class="text-sm font-semibold text-g-black mb-1">Tags per Bookmark</h2>
+            <p class="text-xs text-g-gray mb-4">Active (non-archived) bookmarks only</p>
+            <canvas id="chart-tag-count" width="640" height="200" class="w-full rounded-[10px]"></canvas>
+        </section>
+
+        <section class="bg-white border border-g-border rounded-[16px] p-5 sm:p-6">
+            <h2 class="text-sm font-semibold text-g-black mb-1">Click Count Distribution</h2>
+            <p class="text-xs text-g-gray mb-4">How often you revisit your bookmarks</p>
+            <canvas id="chart-hits" width="640" height="200" class="w-full rounded-[10px]"></canvas>
+        </section>
+
+        <section class="bg-white border border-g-border rounded-[16px] p-5 sm:p-6">
+            <h2 class="text-sm font-semibold text-g-black mb-1">Save Velocity</h2>
+            <p class="text-xs text-g-gray mb-4">Bookmarks added per month</p>
+            <canvas id="chart-monthly" width="640" height="200" class="w-full rounded-[10px]"></canvas>
+        </section>
+
+        <section class="bg-white border border-g-border rounded-[16px] p-5 sm:p-6 pb-8">
+            <h2 class="text-sm font-semibold text-g-black mb-4">Top Domains</h2>
+            <div id="analytics-domains" class="space-y-2"></div>
+        </section>
+    </main>
+</body>
+
+</html>

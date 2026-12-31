@@ -46,14 +46,6 @@ import importPinboardHtml from './client/import-pinboard.html'
 // @ts-expect-error — text module loaded by Wrangler rule
 import importBrowserHtml from './client/import-browser.html'
 // @ts-expect-error — text module loaded by Wrangler rule
-import analyticsHtml from './client/analytics.html'
-// @ts-expect-error — text module loaded by Wrangler rule
-import healthReportHtml from './client/health-report.html'
-// @ts-expect-error — text module loaded by Wrangler rule
-import startHtml from './client/start.html'
-// @ts-expect-error — text module loaded by Wrangler rule
-import cdnHtml from './client/cdn.html'
-// @ts-expect-error — text module loaded by Wrangler rule
 import blogHtml from './client/blog.html'
 
 // ─── Environment bindings (declared in wrangler.toml) ─────────────────────────
@@ -2000,8 +1992,8 @@ app.get('/news', serveNewsPage)
 app.get('/import/pinboard', (c) => c.html(importPinboardHtml as string))
 app.get('/import/browser', (c) => c.html(importBrowserHtml as string))
 app.get('/admin', serveBuiltPage)
-app.get('/admin/cdn', (c) => c.html(cdnHtml as string))
-app.get('/analytics', (c) => c.html(analyticsHtml as string))
+app.get('/admin/cdn', serveBuiltPageAs('/cdn'))
+app.get('/analytics', serveBuiltPage)
 app.get('/settings', serveBuiltPage)
 
 // ─── Public blog pages ───────────────────────────────────────────────────────
@@ -2225,10 +2217,10 @@ app.get('/notes', serveBuiltPage)
 app.get('/chat', serveBuiltPage)
 app.get('/drive', serveBuiltPage)
 app.get('/health', serveBuiltPage)
-app.get('/health/report', (c) => c.html(healthReportHtml as string))
+app.get('/health/report', serveBuiltPageAs('/health-report'))
 app.get('/food', serveBuiltPage)
-app.get('/start', (c) => c.html(startHtml as string))
-app.get('/s', (c) => c.html(startHtml as string))
+app.get('/start', serveBuiltPage)
+app.get('/s', serveBuiltPageAs('/start'))
 
 // GET /homepage — redirect to the user's configured homepage URL, or /n as a fallback
 app.get('/homepage', async (c) => {

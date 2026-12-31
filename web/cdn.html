@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CDN / Media — Lumin Admin</title>
+    <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+    <script src="/vendor/suite-menu.js"></script>
+    <script type="module" src="./cdn.ts"></script>
+    <style>
+        #dropzone.drag-over {
+            border-color: #4285F4;
+            background: #F0F6FF;
+        }
+
+        .cdn-row[data-selected="true"] {
+            background: #F0F6FF;
+        }
+
+        #row-menu {
+            position: fixed;
+            z-index: 80;
+        }
+    </style>
+</head>
+
+<body class="bg-[#F0F2F5] font-sans text-g-black antialiased min-h-dvh">
+
+    <!-- Unified Sticky Lumin Header -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-g-border w-full">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-3">
+            <a href="/admin" class="p-2 -ml-2 text-g-gray hover:text-g-blue transition-colors" title="Back to Admin"
+                aria-label="Back to Admin">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                </svg>
+            </a>
+            <a href="/start" class="flex-shrink-0">
+                <img src="/lumin_navbar_650.jpeg" alt="Lumin" class="h-8 w-auto">
+            </a>
+            <div class="min-w-0 flex-1">
+                <h1 class="text-base font-semibold text-g-black leading-tight truncate">CDN / Media</h1>
+                <p id="header-user-name" class="text-xs text-g-gray truncate">Loading user…</p>
+            </div>
+            <div class="relative flex-shrink-0">
+                <button id="btn-suite-menu" type="button"
+                    class="p-2 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors"
+                    aria-label="Open suite navigation" title="Suite navigation" aria-expanded="false">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                    </svg>
+                </button>
+                <div id="suite-menu"
+                    class="hidden absolute right-0 top-10 bg-white border border-g-border rounded-[12px] shadow-lg w-56 p-2 z-50">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div id="loading" class="flex items-center justify-center py-40">
+        <div class="spinner"></div>
+    </div>
+
+    <div id="error-state" class="hidden text-center py-40 px-6">
+        <p class="font-semibold text-g-black mb-1">Could not load CDN admin</p>
+        <p class="text-sm text-g-gray" id="error-msg">Please check your login and try again.</p>
+        <a href="/admin" class="mt-6 inline-block text-sm text-g-blue hover:underline">← Back to Admin</a>
+    </div>
+
+    <div id="no-access-state" class="hidden text-center py-40 px-6">
+        <p class="font-semibold text-g-black mb-1">Admin access required</p>
+        <p class="text-sm text-g-gray">Your account does not have admin privileges.</p>
+        <a href="/" class="mt-6 inline-block text-sm text-g-blue hover:underline">← Back to Bookmarks</a>
+    </div>
+
+    <main id="content" class="hidden max-w-7xl mx-auto px-4 sm:px-6 py-6 lg:py-8 space-y-6">
+        <!-- Quick stats -->
+        <div class="grid grid-cols-2 gap-4">
+            <div class="bg-white border border-g-border rounded-[20px] p-5 shadow-xs">
+                <p class="text-xs text-g-gray">Objects</p>
+                <p id="stat-count" class="text-2xl font-bold text-g-black mt-1">—</p>
+            </div>
+            <div class="bg-white border border-g-border rounded-[20px] p-5 shadow-xs">
+                <p class="text-xs text-g-gray">Total size</p>
+                <p id="stat-size" class="text-2xl font-bold text-g-black mt-1">—</p>
+            </div>
+        </div>
+
+        <!-- Upload dropzone -->
+        <div id="dropzone" class="bg-white rounded-[20px] p-6 border-2 border-dashed border-g-border transition-colors shadow-xs">
+            <div class="flex flex-col sm:flex-row sm:items-end gap-4">
+                <div class="flex-1">
+                    <p class="font-semibold text-g-black">Drag &amp; drop files here</p>
+                    <p class="text-xs text-g-gray mt-1">or click to browse. Max 100MB per file.</p>
+                    <input id="file-input" type="file" multiple class="hidden">
+                </div>
+                <div class="flex flex-wrap items-end gap-3">
+                    <div>
+                        <label class="block text-xs text-g-gray mb-1">Folder / prefix</label>
+                        <input id="upload-prefix" type="text" placeholder="e.g. blog/2026/"
+                            class="text-sm border border-g-border rounded-full px-3 py-2 w-48 focus:outline-none focus:border-g-blue">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-g-gray mb-1">Cache-Control</label>
+                        <select id="upload-cache-preset"
+                            class="text-sm border border-g-border rounded-full px-3 py-2 focus:outline-none focus:border-g-blue">
+                            <option value="immutable">Immutable (1yr)</option>
+                            <option value="revalidate">Revalidate (1hr)</option>
+                            <option value="none">No cache</option>
+                        </select>
+                    </div>
+                    <button id="btn-browse" type="button"
+                        class="rounded-full bg-g-blue text-white text-sm font-medium px-5 py-2 hover:bg-blue-600 transition-colors">
+                        Choose files
+                    </button>
+                </div>
+            </div>
+            <div id="upload-progress-list" class="mt-4 space-y-2"></div>
+        </div>
+
+        <!-- Browser -->
+        <div class="bg-white border border-g-border rounded-[20px] shadow-xs overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 border-b border-g-border">
+                <div id="breadcrumb" class="flex flex-wrap items-center gap-1 text-sm text-g-gray min-w-0"></div>
+                <div class="flex items-center gap-2">
+                    <input id="filter-input" type="text" placeholder="Filter by name"
+                        class="text-sm border border-g-border rounded-full px-3 py-2 w-40 focus:outline-none focus:border-g-blue">
+                    <button id="btn-bulk-delete" type="button"
+                        class="hidden rounded-full bg-red-50 text-red-600 text-sm font-medium px-4 py-2 hover:bg-red-100 transition-colors">
+                        Delete selected (<span id="bulk-delete-count">0</span>)
+                    </button>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-left text-xs uppercase tracking-wide text-g-gray border-b border-g-border">
+                            <th class="px-4 py-2 w-10"><input id="select-all" type="checkbox"></th>
+                            <th class="px-4 py-2">Object</th>
+                            <th class="px-4 py-2">Type</th>
+                            <th class="px-4 py-2">Size</th>
+                            <th class="px-4 py-2">Modified</th>
+                            <th class="px-4 py-2 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="object-rows"></tbody>
+                </table>
+            </div>
+            <div id="empty-state" class="hidden text-center py-16 text-sm text-g-gray">This folder is empty.</div>
+            <div class="px-4 py-4 sm:px-6 border-t border-g-border">
+                <button id="btn-load-more" type="button" class="hidden text-sm text-g-blue hover:underline">Load more</button>
+            </div>
+        </div>
+
+        <div id="row-menu" class="hidden bg-white border border-g-border rounded-[12px] shadow-lg w-44 p-1 text-left"></div>
+    </main>
+
+    <!-- Preview modal -->
+    <div id="preview-modal"
+        class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-[60] flex items-center justify-center px-4">
+        <div class="bg-white rounded-[24px] p-6 max-w-2xl w-full max-h-[85vh] flex flex-col shadow-xl">
+            <div class="flex items-start justify-between gap-3 mb-4">
+                <h3 id="preview-title" class="text-lg font-semibold text-g-black break-all"></h3>
+                <button id="btn-preview-close" type="button"
+                    class="text-g-gray hover:text-g-black text-xl leading-none flex-shrink-0">&times;</button>
+            </div>
+            <div id="preview-body" class="overflow-auto flex-1"></div>
+        </div>
+    </div>
+</body>
+
+</html>
