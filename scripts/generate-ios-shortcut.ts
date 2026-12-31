@@ -1,14 +1,16 @@
 // scripts/generate-ios-shortcut.ts
-// Generates an unsigned Apple Shortcut plist for saving URLs from iOS/macOS Share Sheet
-// directly to Lumin via POST /api/v1/posts.
+// Generates an unsigned universal Apple Shortcut plist for saving from iOS/macOS Share Sheet:
+//   - Safari web pages, URLs, and text -> POST /api/v1/posts (Lumin Bookmarks)
+//   - Screenshots, photos, images, PDFs, and files -> POST /api/v1/inbox (Lumin Drive /Inbox)
 //
 // Usage:
 //   bun run scripts/generate-ios-shortcut.ts
 //   bun run scripts/generate-ios-shortcut.ts --base-url https://d11.me --out shortcuts/SaveToLumin.unsigned.shortcut
 //
 // Then sign on macOS:
-//   plutil -convert binary1 shortcuts/SaveToLumin.unsigned.shortcut
-//   shortcuts sign --mode anyone --input shortcuts/SaveToLumin.unsigned.shortcut --output public/shortcuts/SaveToLumin.shortcut
+//   plutil -convert binary1 shortcuts/SaveToLumin.unsigned.shortcut -o shortcuts/SaveToLumin.binary.shortcut
+//   shortcuts sign --mode anyone --input shortcuts/SaveToLumin.binary.shortcut --output public/shortcuts/SaveToLumin.shortcut
+//   rm shortcuts/SaveToLumin.binary.shortcut
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -31,23 +33,317 @@ function xmlEscape(value: string): string {
         .replace(/'/g, '&apos;')
 }
 
-const UUIDS = {
-    token: '11111111-1111-4111-8111-111111111101',
-    inputType: '11111111-1111-4111-8111-111111111102',
-    typeIfGroup: '11111111-1111-4111-8111-111111111103',
-    safariUrl: '11111111-1111-4111-8111-111111111104',
-    pageSelection: '11111111-1111-4111-8111-111111111105',
-    detectedUrls: '11111111-1111-4111-8111-111111111106',
-    fallbackUrl: '11111111-1111-4111-8111-111111111107',
-    emptySelection: '11111111-1111-4111-8111-111111111108',
-    pageTitle: '11111111-1111-4111-8111-111111111109',
-    apiResponse: '11111111-1111-4111-8111-111111111110',
-    apiError: '11111111-1111-4111-8111-111111111111',
-    errIfGroup: '11111111-1111-4111-8111-111111111112',
-} as const
+let uuidCounter = 0
+function nextUuid(): string {
+    uuidCounter += 1
+    return `11111111-1111-4111-8111-${String(uuidCounter).padStart(12, '0')}`
+}
 
-const endpoint = xmlEscape(`${baseUrl}/api/v1/posts`)
-const settingsUrl = xmlEscape(`${baseUrl}/settings`)
+type Ref =
+    | { kind: 'ext' }
+    | { kind: 'output'; name: string; uuid: string }
+    | { kind: 'var'; name: string }
+
+function refDict(ref: Ref): string {
+    if (ref.kind === 'ext') {
+        return `<dict><key>Type</key><string>ExtensionInput</string></dict>`
+    }
+    if (ref.kind === 'var') {
+        return `<dict><key>Type</key><string>Variable</string><key>VariableName</key><string>${xmlEscape(ref.name)}</string></dict>`
+    }
+    return `<dict><key>OutputName</key><string>${xmlEscape(ref.name)}</string><key>OutputUUID</key><string>${ref.uuid}</string><key>Type</key><string>ActionOutput</string></dict>`
+}
+
+function attachment(ref: Ref): string {
+    return `<dict><key>Value</key>${refDict(ref)}<key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict>`
+}
+
+function tokenString(prefix: string, ref?: Ref): string {
+    if (!ref) {
+        return `<dict><key>Value</key><dict><key>string</key><string>${xmlEscape(prefix)}</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict>`
+    }
+    return `<dict><key>Value</key><dict><key>attachmentsByRange</key><dict><key>{${prefix.length}, 1}</key>${refDict(ref)}</dict><key>string</key><string>${xmlEscape(prefix)}&#xFFFC;</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict>`
+}
+
+function dictTextItem(key: string, valueXml: string): string {
+    return `<dict><key>WFItemType</key><integer>0</integer><key>WFKey</key>${tokenString(key)}<key>WFValue</key>${valueXml}</dict>`
+}
+
+function dictFileItem(key: string, ref: Ref): string {
+    return `<dict><key>WFItemType</key><integer>5</integer><key>WFKey</key>${tokenString(key)}<key>WFValue</key>${attachment(ref)}</dict>`
+}
+
+function dictField(items: string[]): string {
+    return `<dict><key>Value</key><dict><key>WFDictionaryFieldValueItems</key><array>${items.join('')}</array></dict><key>WFSerializationType</key><string>WFDictionaryFieldValue</string></dict>`
+}
+
+function action(identifier: string, paramsXml: string): string {
+    return `<dict><key>WFWorkflowActionIdentifier</key><string>${identifier}</string><key>WFWorkflowActionParameters</key><dict>${paramsXml}</dict></dict>`
+}
+
+function textAction(text: string, outputName: string): { xml: string; ref: Ref } {
+    const uuid = nextUuid()
+    const xml = action(
+        'is.workflow.actions.gettext',
+        `<key>CustomOutputName</key><string>${xmlEscape(outputName)}</string><key>UUID</key><string>${uuid}</string><key>WFTextActionText</key><string>${xmlEscape(text)}</string>`,
+    )
+    return { xml, ref: { kind: 'output', name: outputName, uuid } }
+}
+
+function setVar(varName: string, ref: Ref): string {
+    return action(
+        'is.workflow.actions.setvariable',
+        `<key>WFInput</key>${attachment(ref)}<key>WFVariableName</key><string>${xmlEscape(varName)}</string>`,
+    )
+}
+
+function getFirstItem(input: Ref, outputName: string): { xml: string; ref: Ref } {
+    const uuid = nextUuid()
+    const xml = action(
+        'is.workflow.actions.getitemfromlist',
+        `<key>CustomOutputName</key><string>${xmlEscape(outputName)}</string><key>UUID</key><string>${uuid}</string><key>WFInput</key>${attachment(input)}<key>WFItemSpecifier</key><string>First Item</string>`,
+    )
+    return { xml, ref: { kind: 'output', name: outputName, uuid } }
+}
+
+function getType(input: Ref, outputName: string): { xml: string; ref: Ref } {
+    const uuid = nextUuid()
+    const xml = action(
+        'is.workflow.actions.getitemtype',
+        `<key>CustomOutputName</key><string>${xmlEscape(outputName)}</string><key>UUID</key><string>${uuid}</string><key>WFInput</key>${attachment(input)}`,
+    )
+    return { xml, ref: { kind: 'output', name: outputName, uuid } }
+}
+
+function getName(input: Ref, outputName: string): { xml: string; ref: Ref } {
+    const uuid = nextUuid()
+    const xml = action(
+        'is.workflow.actions.getitemname',
+        `<key>CustomOutputName</key><string>${xmlEscape(outputName)}</string><key>UUID</key><string>${uuid}</string><key>WFInput</key>${attachment(input)}`,
+    )
+    return { xml, ref: { kind: 'output', name: outputName, uuid } }
+}
+
+function safariProp(propName: string, input: Ref, outputName: string): { xml: string; ref: Ref } {
+    const uuid = nextUuid()
+    const xml = action(
+        'is.workflow.actions.properties.safariwebpage',
+        `<key>CustomOutputName</key><string>${xmlEscape(outputName)}</string><key>UUID</key><string>${uuid}</string><key>WFContentItemPropertyName</key><string>${xmlEscape(propName)}</string><key>WFInput</key>${attachment(input)}`,
+    )
+    return { xml, ref: { kind: 'output', name: outputName, uuid } }
+}
+
+function detectLinks(input: Ref, outputName: string): { xml: string; ref: Ref } {
+    const uuid = nextUuid()
+    const xml = action(
+        'is.workflow.actions.detect.link',
+        `<key>CustomOutputName</key><string>${xmlEscape(outputName)}</string><key>UUID</key><string>${uuid}</string><key>WFInput</key>${tokenString('', input)}`,
+    )
+    return { xml, ref: { kind: 'output', name: outputName, uuid } }
+}
+
+function getDictKey(input: Ref, key: string, outputName: string): { xml: string; ref: Ref } {
+    const uuid = nextUuid()
+    const xml = action(
+        'is.workflow.actions.getvalueforkey',
+        `<key>CustomOutputName</key><string>${xmlEscape(outputName)}</string><key>UUID</key><string>${uuid}</string><key>WFDictionaryKey</key><string>${xmlEscape(key)}</string><key>WFInput</key>${attachment(input)}`,
+    )
+    return { xml, ref: { kind: 'output', name: outputName, uuid } }
+}
+
+function ifStart(groupUuid: string, input: Ref, condition: number, matchText?: string): string {
+    const matchXml = matchText !== undefined
+        ? `<key>WFConditionalActionString</key><string>${xmlEscape(matchText)}</string>`
+        : ''
+    return action(
+        'is.workflow.actions.conditional',
+        `<key>GroupingIdentifier</key><string>${groupUuid}</string><key>WFCondition</key><integer>${condition}</integer>${matchXml}<key>WFControlFlowMode</key><integer>0</integer><key>WFInput</key><dict><key>Type</key><string>Variable</string><key>Variable</key>${attachment(input)}</dict>`,
+    )
+}
+
+function ifElse(groupUuid: string): string {
+    return action(
+        'is.workflow.actions.conditional',
+        `<key>GroupingIdentifier</key><string>${groupUuid}</string><key>WFControlFlowMode</key><integer>1</integer>`,
+    )
+}
+
+function ifEnd(groupUuid: string): string {
+    return action(
+        'is.workflow.actions.conditional',
+        `<key>GroupingIdentifier</key><string>${groupUuid}</string><key>WFControlFlowMode</key><integer>2</integer>`,
+    )
+}
+
+function notify(title: string, bodyPrefix: string, bodyRef: Ref): string {
+    return action(
+        'is.workflow.actions.notification',
+        `<key>WFNotificationActionBody</key>${tokenString(bodyPrefix, bodyRef)}<key>WFNotificationActionTitle</key><string>${xmlEscape(title)}</string>`,
+    )
+}
+
+// ── Build Shortcut Actions ────────────────────────────────────────────────────
+
+const postsEndpoint = `${baseUrl}/api/v1/posts`
+const inboxEndpoint = `${baseUrl}/api/v1/inbox`
+const settingsUrl = `${baseUrl}/settings`
+const extInput: Ref = { kind: 'ext' }
+const actions: string[] = []
+
+// Action 0: API Token (filled automatically by Import Question on install)
+const token = textAction('', 'Lumin API Token')
+actions.push(token.xml)
+
+// Action 1–2: Inspect type of first shared item ("Safari web page", "URL", "Text", "PNG image", "PDF", etc.)
+const firstInput = getFirstItem(extInput, 'First Input')
+actions.push(firstInput.xml)
+const inputType = getType(firstInput.ref, 'Input Type')
+actions.push(inputType.xml)
+
+// Branch on Input Type
+const safariIf = nextUuid()
+const urlIf = nextUuid()
+const textIf = nextUuid()
+
+// If Input Type contains "Safari" (99 = contains)
+actions.push(ifStart(safariIf, inputType.ref, 99, 'Safari'))
+const safariUrl = safariProp('Page URL', extInput, 'Safari URL')
+actions.push(safariUrl.xml, setVar('BookmarkURL', safariUrl.ref))
+const safariSel = safariProp('Page Selection', extInput, 'Safari Selection')
+actions.push(safariSel.xml, setVar('HighlightedText', safariSel.ref))
+const modeBm1 = textAction('bookmark', 'Mode Bookmark')
+actions.push(modeBm1.xml, setVar('SaveMode', modeBm1.ref))
+
+// Otherwise: check if URL (4 = is)
+actions.push(ifElse(safariIf))
+actions.push(ifStart(urlIf, inputType.ref, 4, 'URL'))
+const urlLinks = detectLinks(extInput, 'Detected URLs')
+const urlFirst = getFirstItem(urlLinks.ref, 'Fallback URL')
+const emptySel1 = textAction('', 'Empty Selection')
+const modeBm2 = textAction('bookmark', 'Mode Bookmark')
+actions.push(
+    urlLinks.xml,
+    urlFirst.xml,
+    setVar('BookmarkURL', urlFirst.ref),
+    emptySel1.xml,
+    setVar('HighlightedText', emptySel1.ref),
+    modeBm2.xml,
+    setVar('SaveMode', modeBm2.ref),
+)
+
+// Otherwise: check if Text (99 = contains)
+actions.push(ifElse(urlIf))
+actions.push(ifStart(textIf, inputType.ref, 99, 'Text'))
+const textLinks = detectLinks(extInput, 'Detected URLs')
+const textFirst = getFirstItem(textLinks.ref, 'Fallback URL')
+const emptySel2 = textAction('', 'Empty Selection')
+const modeBm3 = textAction('bookmark', 'Mode Bookmark')
+actions.push(
+    textLinks.xml,
+    textFirst.xml,
+    setVar('BookmarkURL', textFirst.ref),
+    emptySel2.xml,
+    setVar('HighlightedText', emptySel2.ref),
+    modeBm3.xml,
+    setVar('SaveMode', modeBm3.ref),
+)
+
+// Otherwise: Image, Screenshot, Photo, PDF, or File -> Drive Inbox
+actions.push(ifElse(textIf))
+const modeInbox = textAction('inbox', 'Mode Inbox')
+actions.push(modeInbox.xml, setVar('SaveMode', modeInbox.ref))
+
+actions.push(ifEnd(textIf), ifEnd(urlIf), ifEnd(safariIf))
+
+// Execute upload based on SaveMode
+const modeIf = nextUuid()
+const saveModeVar: Ref = { kind: 'var', name: 'SaveMode' }
+actions.push(ifStart(modeIf, saveModeVar, 4, 'inbox'))
+
+// Inbox branch: Repeat with Each shared image/PDF/file and POST multipart/form-data to /api/v1/inbox
+const repeatGroup = nextUuid()
+const repeatItem: Ref = { kind: 'var', name: 'Repeat Item' }
+actions.push(
+    action(
+        'is.workflow.actions.repeat.each',
+        `<key>GroupingIdentifier</key><string>${repeatGroup}</string><key>WFControlFlowMode</key><integer>0</integer><key>WFInput</key>${attachment(extInput)}`,
+    ),
+)
+
+const uploadedName = getName(repeatItem, 'Uploaded File')
+actions.push(uploadedName.xml)
+
+const inboxRespUuid = nextUuid()
+const inboxRespRef: Ref = { kind: 'output', name: 'Inbox Response', uuid: inboxRespUuid }
+actions.push(
+    action(
+        'is.workflow.actions.downloadurl',
+        `<key>CustomOutputName</key><string>Inbox Response</string>`
+        + `<key>UUID</key><string>${inboxRespUuid}</string>`
+        + `<key>WFHTTPBodyType</key><string>File</string>`
+        + `<key>WFHTTPHeaders</key>${dictField([
+            dictTextItem('Authorization', tokenString('Bearer ', token.ref)),
+            dictTextItem('X-Filename', tokenString('', uploadedName.ref)),
+        ])}`
+        + `<key>WFHTTPMethod</key><string>POST</string>`
+        + `<key>WFRequestVariable</key>${attachment(repeatItem)}`
+        + `<key>WFURL</key><string>${xmlEscape(inboxEndpoint)}</string>`,
+    ),
+)
+
+const inboxErr = getDictKey(inboxRespRef, 'error', 'Inbox Error')
+actions.push(inboxErr.xml)
+const inboxErrIf = nextUuid()
+actions.push(
+    ifStart(inboxErrIf, inboxErr.ref, 100),
+    notify('Lumin', 'Could not save: ', inboxErr.ref),
+    ifElse(inboxErrIf),
+    notify('Saved to Lumin Inbox', '', uploadedName.ref),
+    ifEnd(inboxErrIf),
+    action(
+        'is.workflow.actions.repeat.each',
+        `<key>GroupingIdentifier</key><string>${repeatGroup}</string><key>WFControlFlowMode</key><integer>2</integer>`,
+    ),
+)
+
+// Bookmark branch: POST JSON to /api/v1/posts
+actions.push(ifElse(modeIf))
+const pageTitle = getName(extInput, 'Page Title')
+actions.push(pageTitle.xml)
+
+const apiRespUuid = nextUuid()
+const apiRespRef: Ref = { kind: 'output', name: 'API Response', uuid: apiRespUuid }
+actions.push(
+    action(
+        'is.workflow.actions.downloadurl',
+        `<key>CustomOutputName</key><string>API Response</string>`
+        + `<key>UUID</key><string>${apiRespUuid}</string>`
+        + `<key>WFHTTPBodyType</key><string>JSON</string>`
+        + `<key>WFHTTPHeaders</key>${dictField([
+            dictTextItem('Authorization', tokenString('Bearer ', token.ref)),
+            dictTextItem('Content-Type', tokenString('application/json')),
+        ])}`
+        + `<key>WFHTTPMethod</key><string>POST</string>`
+        + `<key>WFJSONValues</key>${dictField([
+            dictTextItem('url', tokenString('', { kind: 'var', name: 'BookmarkURL' })),
+            dictTextItem('title', tokenString('', pageTitle.ref)),
+            dictTextItem('short_description', tokenString('', { kind: 'var', name: 'HighlightedText' })),
+        ])}`
+        + `<key>WFURL</key><string>${xmlEscape(postsEndpoint)}</string>`,
+    ),
+)
+
+const apiErr = getDictKey(apiRespRef, 'error', 'API Error')
+actions.push(apiErr.xml)
+const apiErrIf = nextUuid()
+actions.push(
+    ifStart(apiErrIf, apiErr.ref, 100),
+    notify('Lumin', 'Could not save: ', apiErr.ref),
+    ifElse(apiErrIf),
+    notify('Saved to Lumin', '', pageTitle.ref),
+    ifEnd(apiErrIf),
+    ifEnd(modeIf),
+)
 
 const plistXml = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -55,715 +351,8 @@ const plistXml = `<?xml version="1.0" encoding="UTF-8"?>
 <dict>
 \t<key>WFWorkflowActions</key>
 \t<array>
-\t\t<!-- Action 0: API Token (filled automatically by Import Question on install) -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.gettext</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>CustomOutputName</key>
-\t\t\t\t<string>Lumin API Token</string>
-\t\t\t\t<key>UUID</key>
-\t\t\t\t<string>${UUIDS.token}</string>
-\t\t\t\t<key>WFTextActionText</key>
-\t\t\t\t<string></string>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 1: Detect the Share Sheet input type ("Safari web page", "URL", "Text", etc.) -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.getitemtype</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>CustomOutputName</key>
-\t\t\t\t<string>Input Type</string>
-\t\t\t\t<key>UUID</key>
-\t\t\t\t<string>${UUIDS.inputType}</string>
-\t\t\t\t<key>WFInput</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t<string>ExtensionInput</string>
-\t\t\t\t\t</dict>
-\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t<string>WFTextTokenAttachment</string>
-\t\t\t\t</dict>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 2: If Input Type contains "Safari" (WFCondition 99 = contains) -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.conditional</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>GroupingIdentifier</key>
-\t\t\t\t<string>${UUIDS.typeIfGroup}</string>
-\t\t\t\t<key>WFCondition</key>
-\t\t\t\t<integer>99</integer>
-\t\t\t\t<key>WFConditionalActionString</key>
-\t\t\t\t<string>Safari</string>
-\t\t\t\t<key>WFControlFlowMode</key>
-\t\t\t\t<integer>0</integer>
-\t\t\t\t<key>WFInput</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t<string>Variable</string>
-\t\t\t\t\t<key>Variable</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t<key>OutputName</key>
-\t\t\t\t\t\t\t<string>Input Type</string>
-\t\t\t\t\t\t\t<key>OutputUUID</key>
-\t\t\t\t\t\t\t<string>${UUIDS.inputType}</string>
-\t\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t\t<string>ActionOutput</string>
-\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t\t<string>WFTextTokenAttachment</string>
-\t\t\t\t\t</dict>
-\t\t\t\t</dict>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 3 (Safari branch): Read Page URL -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.properties.safariwebpage</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>CustomOutputName</key>
-\t\t\t\t<string>Safari URL</string>
-\t\t\t\t<key>UUID</key>
-\t\t\t\t<string>${UUIDS.safariUrl}</string>
-\t\t\t\t<key>WFContentItemPropertyName</key>
-\t\t\t\t<string>Page URL</string>
-\t\t\t\t<key>WFInput</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t<string>ExtensionInput</string>
-\t\t\t\t\t</dict>
-\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t<string>WFTextTokenAttachment</string>
-\t\t\t\t</dict>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 4 (Safari branch): Set BookmarkURL variable -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.setvariable</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>WFInput</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>OutputName</key>
-\t\t\t\t\t\t<string>Safari URL</string>
-\t\t\t\t\t\t<key>OutputUUID</key>
-\t\t\t\t\t\t<string>${UUIDS.safariUrl}</string>
-\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t<string>ActionOutput</string>
-\t\t\t\t\t</dict>
-\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t<string>WFTextTokenAttachment</string>
-\t\t\t\t</dict>
-\t\t\t\t<key>WFVariableName</key>
-\t\t\t\t<string>BookmarkURL</string>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 5 (Safari branch): Read Highlighted Text (Page Selection) -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.properties.safariwebpage</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>CustomOutputName</key>
-\t\t\t\t<string>Safari Selection</string>
-\t\t\t\t<key>UUID</key>
-\t\t\t\t<string>${UUIDS.pageSelection}</string>
-\t\t\t\t<key>WFContentItemPropertyName</key>
-\t\t\t\t<string>Page Selection</string>
-\t\t\t\t<key>WFInput</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t<string>ExtensionInput</string>
-\t\t\t\t\t</dict>
-\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t<string>WFTextTokenAttachment</string>
-\t\t\t\t</dict>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 6 (Safari branch): Set HighlightedText variable -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.setvariable</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>WFInput</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>OutputName</key>
-\t\t\t\t\t\t<string>Safari Selection</string>
-\t\t\t\t\t\t<key>OutputUUID</key>
-\t\t\t\t\t\t<string>${UUIDS.pageSelection}</string>
-\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t<string>ActionOutput</string>
-\t\t\t\t\t</dict>
-\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t<string>WFTextTokenAttachment</string>
-\t\t\t\t</dict>
-\t\t\t\t<key>WFVariableName</key>
-\t\t\t\t<string>HighlightedText</string>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 7: Otherwise (non-Safari apps: Indigo, Chrome, X, Messages, etc.) -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.conditional</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>GroupingIdentifier</key>
-\t\t\t\t<string>${UUIDS.typeIfGroup}</string>
-\t\t\t\t<key>WFControlFlowMode</key>
-\t\t\t\t<integer>1</integer>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 8 (Non-Safari branch): Extract URL(s) from Share Sheet input -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.detect.link</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>CustomOutputName</key>
-\t\t\t\t<string>Detected URLs</string>
-\t\t\t\t<key>UUID</key>
-\t\t\t\t<string>${UUIDS.detectedUrls}</string>
-\t\t\t\t<key>WFInput</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>attachmentsByRange</key>
-\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t<key>{0, 1}</key>
-\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t\t\t<string>ExtensionInput</string>
-\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t<key>string</key>
-\t\t\t\t\t\t<string>&#xFFFC;</string>
-\t\t\t\t\t</dict>
-\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t<string>WFTextTokenString</string>
-\t\t\t\t</dict>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 9 (Non-Safari branch): Take the first detected URL -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.getitemfromlist</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>CustomOutputName</key>
-\t\t\t\t<string>Fallback URL</string>
-\t\t\t\t<key>UUID</key>
-\t\t\t\t<string>${UUIDS.fallbackUrl}</string>
-\t\t\t\t<key>WFInput</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>OutputName</key>
-\t\t\t\t\t\t<string>Detected URLs</string>
-\t\t\t\t\t\t<key>OutputUUID</key>
-\t\t\t\t\t\t<string>${UUIDS.detectedUrls}</string>
-\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t<string>ActionOutput</string>
-\t\t\t\t\t</dict>
-\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t<string>WFTextTokenAttachment</string>
-\t\t\t\t</dict>
-\t\t\t\t<key>WFItemSpecifier</key>
-\t\t\t\t<string>First Item</string>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 10 (Non-Safari branch): Set BookmarkURL variable -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.setvariable</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>WFInput</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>OutputName</key>
-\t\t\t\t\t\t<string>Fallback URL</string>
-\t\t\t\t\t\t<key>OutputUUID</key>
-\t\t\t\t\t\t<string>${UUIDS.fallbackUrl}</string>
-\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t<string>ActionOutput</string>
-\t\t\t\t\t</dict>
-\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t<string>WFTextTokenAttachment</string>
-\t\t\t\t</dict>
-\t\t\t\t<key>WFVariableName</key>
-\t\t\t\t<string>BookmarkURL</string>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 11 (Non-Safari branch): Empty text for HighlightedText -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.gettext</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>CustomOutputName</key>
-\t\t\t\t<string>Empty Selection</string>
-\t\t\t\t<key>UUID</key>
-\t\t\t\t<string>${UUIDS.emptySelection}</string>
-\t\t\t\t<key>WFTextActionText</key>
-\t\t\t\t<string></string>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 12 (Non-Safari branch): Set HighlightedText variable to empty -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.setvariable</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>WFInput</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>OutputName</key>
-\t\t\t\t\t\t<string>Empty Selection</string>
-\t\t\t\t\t\t<key>OutputUUID</key>
-\t\t\t\t\t\t<string>${UUIDS.emptySelection}</string>
-\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t<string>ActionOutput</string>
-\t\t\t\t\t</dict>
-\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t<string>WFTextTokenAttachment</string>
-\t\t\t\t</dict>
-\t\t\t\t<key>WFVariableName</key>
-\t\t\t\t<string>HighlightedText</string>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 13: End If -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.conditional</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>GroupingIdentifier</key>
-\t\t\t\t<string>${UUIDS.typeIfGroup}</string>
-\t\t\t\t<key>WFControlFlowMode</key>
-\t\t\t\t<integer>2</integer>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 14: Extract Page Title from Share Sheet input -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.getitemname</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>CustomOutputName</key>
-\t\t\t\t<string>Page Title</string>
-\t\t\t\t<key>UUID</key>
-\t\t\t\t<string>${UUIDS.pageTitle}</string>
-\t\t\t\t<key>WFInput</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t<string>ExtensionInput</string>
-\t\t\t\t\t</dict>
-\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t<string>WFTextTokenAttachment</string>
-\t\t\t\t</dict>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 4: POST bookmark to Lumin /api/v1/posts -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.downloadurl</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>CustomOutputName</key>
-\t\t\t\t<string>API Response</string>
-\t\t\t\t<key>UUID</key>
-\t\t\t\t<string>${UUIDS.apiResponse}</string>
-\t\t\t\t<key>WFHTTPBodyType</key>
-\t\t\t\t<string>JSON</string>
-\t\t\t\t<key>WFHTTPHeaders</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>WFDictionaryFieldValueItems</key>
-\t\t\t\t\t\t<array>
-\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t<key>WFItemType</key>
-\t\t\t\t\t\t\t\t<integer>0</integer>
-\t\t\t\t\t\t\t\t<key>WFKey</key>
-\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t<key>string</key>
-\t\t\t\t\t\t\t\t\t\t<string>Authorization</string>
-\t\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t\t\t\t\t<string>WFTextTokenString</string>
-\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t<key>WFValue</key>
-\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t<key>attachmentsByRange</key>
-\t\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t\t<key>{7, 1}</key>
-\t\t\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t\t\t<key>OutputName</key>
-\t\t\t\t\t\t\t\t\t\t\t\t<string>Lumin API Token</string>
-\t\t\t\t\t\t\t\t\t\t\t\t<key>OutputUUID</key>
-\t\t\t\t\t\t\t\t\t\t\t\t<string>${UUIDS.token}</string>
-\t\t\t\t\t\t\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t\t\t\t\t\t\t<string>ActionOutput</string>
-\t\t\t\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t\t\t<key>string</key>
-\t\t\t\t\t\t\t\t\t\t<string>Bearer &#xFFFC;</string>
-\t\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t\t\t\t\t<string>WFTextTokenString</string>
-\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t<key>WFItemType</key>
-\t\t\t\t\t\t\t\t<integer>0</integer>
-\t\t\t\t\t\t\t\t<key>WFKey</key>
-\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t<key>string</key>
-\t\t\t\t\t\t\t\t\t\t<string>Content-Type</string>
-\t\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t\t\t\t\t<string>WFTextTokenString</string>
-\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t<key>WFValue</key>
-\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t<key>string</key>
-\t\t\t\t\t\t\t\t\t\t<string>application/json</string>
-\t\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t\t\t\t\t<string>WFTextTokenString</string>
-\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t</array>
-\t\t\t\t\t</dict>
-\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t<string>WFDictionaryFieldValue</string>
-\t\t\t\t</dict>
-\t\t\t\t<key>WFHTTPMethod</key>
-\t\t\t\t<string>POST</string>
-\t\t\t\t<key>WFJSONValues</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>WFDictionaryFieldValueItems</key>
-\t\t\t\t\t\t<array>
-\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t<key>WFItemType</key>
-\t\t\t\t\t\t\t\t<integer>0</integer>
-\t\t\t\t\t\t\t\t<key>WFKey</key>
-\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t<key>string</key>
-\t\t\t\t\t\t\t\t\t\t<string>url</string>
-\t\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t\t\t\t\t<string>WFTextTokenString</string>
-\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t<key>WFValue</key>
-\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t<key>attachmentsByRange</key>
-\t\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t\t<key>{0, 1}</key>
-\t\t\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t\t\t\t\t\t\t<string>Variable</string>
-\t\t\t\t\t\t\t\t\t\t\t\t<key>VariableName</key>
-\t\t\t\t\t\t\t\t\t\t\t\t<string>BookmarkURL</string>
-\t\t\t\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t\t\t<key>string</key>
-\t\t\t\t\t\t\t\t\t\t<string>&#xFFFC;</string>
-\t\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t\t\t\t\t<string>WFTextTokenString</string>
-\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t<key>WFItemType</key>
-\t\t\t\t\t\t\t\t<integer>0</integer>
-\t\t\t\t\t\t\t\t<key>WFKey</key>
-\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t<key>string</key>
-\t\t\t\t\t\t\t\t\t\t<string>title</string>
-\t\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t\t\t\t\t<string>WFTextTokenString</string>
-\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t<key>WFValue</key>
-\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t<key>attachmentsByRange</key>
-\t\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t\t<key>{0, 1}</key>
-\t\t\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t\t\t<key>OutputName</key>
-\t\t\t\t\t\t\t\t\t\t\t\t<string>Page Title</string>
-\t\t\t\t\t\t\t\t\t\t\t\t<key>OutputUUID</key>
-\t\t\t\t\t\t\t\t\t\t\t\t<string>${UUIDS.pageTitle}</string>
-\t\t\t\t\t\t\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t\t\t\t\t\t\t<string>ActionOutput</string>
-\t\t\t\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t\t\t<key>string</key>
-\t\t\t\t\t\t\t\t\t\t<string>&#xFFFC;</string>
-\t\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t\t\t\t\t<string>WFTextTokenString</string>
-\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t<key>WFItemType</key>
-\t\t\t\t\t\t\t\t<integer>0</integer>
-\t\t\t\t\t\t\t\t<key>WFKey</key>
-\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t<key>string</key>
-\t\t\t\t\t\t\t\t\t\t<string>short_description</string>
-\t\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t\t\t\t\t<string>WFTextTokenString</string>
-\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t<key>WFValue</key>
-\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t<key>attachmentsByRange</key>
-\t\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t\t<key>{0, 1}</key>
-\t\t\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t\t\t\t\t\t\t<string>Variable</string>
-\t\t\t\t\t\t\t\t\t\t\t\t<key>VariableName</key>
-\t\t\t\t\t\t\t\t\t\t\t\t<string>HighlightedText</string>
-\t\t\t\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t\t\t<key>string</key>
-\t\t\t\t\t\t\t\t\t\t<string>&#xFFFC;</string>
-\t\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t\t\t\t\t<string>WFTextTokenString</string>
-\t\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t</array>
-\t\t\t\t\t</dict>
-\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t<string>WFDictionaryFieldValue</string>
-\t\t\t\t</dict>
-\t\t\t\t<key>WFURL</key>
-\t\t\t\t<string>${endpoint}</string>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 5: Read "error" field from JSON response -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.getvalueforkey</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>CustomOutputName</key>
-\t\t\t\t<string>API Error</string>
-\t\t\t\t<key>UUID</key>
-\t\t\t\t<string>${UUIDS.apiError}</string>
-\t\t\t\t<key>WFDictionaryKey</key>
-\t\t\t\t<string>error</string>
-\t\t\t\t<key>WFInput</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>OutputName</key>
-\t\t\t\t\t\t<string>API Response</string>
-\t\t\t\t\t\t<key>OutputUUID</key>
-\t\t\t\t\t\t<string>${UUIDS.apiResponse}</string>
-\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t<string>ActionOutput</string>
-\t\t\t\t\t</dict>
-\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t<string>WFTextTokenAttachment</string>
-\t\t\t\t</dict>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 6: If API Error has any value -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.conditional</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>GroupingIdentifier</key>
-\t\t\t\t<string>${UUIDS.errIfGroup}</string>
-\t\t\t\t<key>WFCondition</key>
-\t\t\t\t<integer>100</integer>
-\t\t\t\t<key>WFControlFlowMode</key>
-\t\t\t\t<integer>0</integer>
-\t\t\t\t<key>WFInput</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t<string>Variable</string>
-\t\t\t\t\t<key>Variable</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t<key>OutputName</key>
-\t\t\t\t\t\t\t<string>API Error</string>
-\t\t\t\t\t\t\t<key>OutputUUID</key>
-\t\t\t\t\t\t\t<string>${UUIDS.apiError}</string>
-\t\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t\t<string>ActionOutput</string>
-\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t\t<string>WFTextTokenAttachment</string>
-\t\t\t\t\t</dict>
-\t\t\t\t</dict>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 7: Error notification -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.notification</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>WFNotificationActionBody</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>attachmentsByRange</key>
-\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t<key>{16, 1}</key>
-\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t<key>OutputName</key>
-\t\t\t\t\t\t\t\t<string>API Error</string>
-\t\t\t\t\t\t\t\t<key>OutputUUID</key>
-\t\t\t\t\t\t\t\t<string>${UUIDS.apiError}</string>
-\t\t\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t\t\t<string>ActionOutput</string>
-\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t<key>string</key>
-\t\t\t\t\t\t<string>Could not save: &#xFFFC;</string>
-\t\t\t\t\t</dict>
-\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t<string>WFTextTokenString</string>
-\t\t\t\t</dict>
-\t\t\t\t<key>WFNotificationActionTitle</key>
-\t\t\t\t<string>Lumin</string>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 8: Otherwise -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.conditional</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>GroupingIdentifier</key>
-\t\t\t\t<string>${UUIDS.errIfGroup}</string>
-\t\t\t\t<key>WFControlFlowMode</key>
-\t\t\t\t<integer>1</integer>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 9: Success notification -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.notification</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>WFNotificationActionBody</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>attachmentsByRange</key>
-\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t<key>{0, 1}</key>
-\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t<key>OutputName</key>
-\t\t\t\t\t\t\t\t<string>Page Title</string>
-\t\t\t\t\t\t\t\t<key>OutputUUID</key>
-\t\t\t\t\t\t\t\t<string>${UUIDS.pageTitle}</string>
-\t\t\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t\t\t<string>ActionOutput</string>
-\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t<key>string</key>
-\t\t\t\t\t\t<string>&#xFFFC;</string>
-\t\t\t\t\t</dict>
-\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t<string>WFTextTokenString</string>
-\t\t\t\t</dict>
-\t\t\t\t<key>WFNotificationActionTitle</key>
-\t\t\t\t<string>Saved to Lumin</string>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 10: End If -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.conditional</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>GroupingIdentifier</key>
-\t\t\t\t<string>${UUIDS.errIfGroup}</string>
-\t\t\t\t<key>WFControlFlowMode</key>
-\t\t\t\t<integer>2</integer>
-\t\t\t</dict>
-\t\t</dict>
+\t\t${actions.join('\n\t\t')}
 \t</array>
-
 \t<key>WFWorkflowClientVersion</key>
 \t<string>2605.0.5</string>
 \t<key>WFWorkflowHasOutputFallback</key>
@@ -771,10 +360,10 @@ const plistXml = `<?xml version="1.0" encoding="UTF-8"?>
 \t<key>WFWorkflowIcon</key>
 \t<dict>
 \t\t<key>WFWorkflowIconGlyphNumber</key>
-\t\t<integer>59761</integer>
+\t\t<integer>59722</integer>
 \t\t<key>WFWorkflowIconStartColor</key>
 \t\t<integer>463140863</integer>
-\t\t</dict>
+\t</dict>
 \t<key>WFWorkflowImportQuestions</key>
 \t<array>
 \t\t<dict>
@@ -787,7 +376,7 @@ const plistXml = `<?xml version="1.0" encoding="UTF-8"?>
 \t\t\t<key>ParameterKey</key>
 \t\t\t<string>WFTextActionText</string>
 \t\t\t<key>Text</key>
-\t\t\t<string>Paste your Lumin API Token (create one at ${settingsUrl} → API Tokens with the posts:write scope).</string>
+\t\t\t<string>Paste your Lumin API Token (create one at ${xmlEscape(settingsUrl)} → API Tokens with the posts:write scope).</string>
 \t\t</dict>
 \t</array>
 \t<key>WFWorkflowInputContentItemClasses</key>
@@ -795,6 +384,10 @@ const plistXml = `<?xml version="1.0" encoding="UTF-8"?>
 \t\t<string>WFSafariWebPageContentItem</string>
 \t\t<string>WFURLContentItem</string>
 \t\t<string>WFStringContentItem</string>
+\t\t<string>WFImageContentItem</string>
+\t\t<string>WFPhotoMediaContentItem</string>
+\t\t<string>WFPDFContentItem</string>
+\t\t<string>WFGenericFileContentItem</string>
 \t</array>
 \t<key>WFWorkflowMinimumClientVersion</key>
 \t<integer>900</integer>
@@ -813,4 +406,4 @@ const plistXml = `<?xml version="1.0" encoding="UTF-8"?>
 
 mkdirSync(dirname(outPath), { recursive: true })
 writeFileSync(outPath, plistXml, 'utf8')
-console.log(`Generated unsigned shortcut: ${outPath}`)
+console.log(`Generated unsigned shortcut: ${outPath} (${actions.length} actions)`)

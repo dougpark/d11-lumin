@@ -227,6 +227,28 @@ export async function createDriveFolder(
     return created
 }
 
+/** Return the user's root-level "Inbox" folder in Drive, creating it if it doesn't exist yet. */
+export async function getOrCreateInboxFolder(
+    db: D1Database,
+    userId: number,
+): Promise<DriveItem> {
+    const existing = await db
+        .prepare(
+            `SELECT * FROM drive_items
+             WHERE user_id = ?
+               AND parent_id IS NULL
+               AND kind = 'folder'
+               AND deleted_at IS NULL
+               AND LOWER(display_name) = 'inbox'
+             ORDER BY drive_item_id ASC
+             LIMIT 1`,
+        )
+        .bind(userId)
+        .first<DriveItem>()
+    if (existing) return existing
+    return createDriveFolder(db, userId, { parent_id: null, display_name: 'Inbox' })
+}
+
 export async function createAttachmentForUser(
     db: D1Database,
     input: {

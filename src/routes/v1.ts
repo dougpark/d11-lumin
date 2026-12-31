@@ -6,6 +6,7 @@
 //   GET    /api/v1/posts/:id       — apiTokenMiddleware  (posts:read)
 //   POST   /api/v1/posts           — apiTokenMiddleware  (posts:write, single bookmark)
 //   POST   /api/v1/posts/batch     — apiTokenMiddleware  (posts:write, up to 50 bookmarks)
+//   POST   /api/v1/inbox           — apiTokenMiddleware  (posts:write, upload image/PDF/file to Drive Inbox)
 //   PATCH  /api/v1/posts/:id       — apiTokenMiddleware  (posts:write)
 //   DELETE /api/v1/posts/:id       — apiTokenMiddleware  (posts:write)
 //   GET    /api/v1/tags            — apiTokenMiddleware  (tags:read)
@@ -33,6 +34,11 @@ import {
     deleteBookmark,
     isSlugAvailable,
 } from '../db/bookmarks.ts'
+import {
+    createAttachmentForUser,
+    createDriveFile,
+    getOrCreateInboxFolder,
+} from '../db/drive.ts'
 
 const v1 = new Hono<{ Bindings: Env; Variables: Variables }>()
 
@@ -679,6 +685,147 @@ v1.post('/rss/posts', async (c) => {
         skipped: validItems.length - inserted,
         invalid: invalidItems.length > 0 ? invalidItems : undefined,
     })
+})
+
+// ─── POST /api/v1/inbox ───────────────────────────────────────────────────────
+// Upload an image, PDF, or file directly into the user's root "Inbox" folder in
+// Lumin Drive (auto-creating the folder on first use). Reuses the posts:write scope.
+// Expects multipart/form-data with a "file" field.
+const MAX_INBOX_UPLOAD_BYTES = 100 * 1024 * 1024
+
+type InboxUploadFileLike = {
+    name: string
+    type: string
+    size: number
+    stream: () => ReadableStream
+}
+
+function isInboxUploadFile(value: unknown): value is InboxUploadFileLike {
+    return Boolean(
+        value
+        && typeof value === 'object'
+        && typeof (value as InboxUploadFileLike).name === 'string'
+        && typeof (value as InboxUploadFileLike).type === 'string'
+        && typeof (value as InboxUploadFileLike).size === 'number'
+        && typeof (value as InboxUploadFileLike).stream === 'function',
+    )
+}
+
+function extFromContentType(contentType: string): string {
+    const base = contentType.split(';')[0]?.trim().toLowerCase() ?? ''
+    if (base === 'image/png') return '.png'
+    if (base === 'image/jpeg' || base === 'image/jpg') return '.jpg'
+    if (base === 'image/webp') return '.webp'
+    if (base === 'image/gif') return '.gif'
+    if (base === 'image/heic' || base === 'image/heif') return '.heic'
+    if (base === 'application/pdf') return '.pdf'
+    if (base === 'text/plain') return '.txt'
+    return ''
+}
+
+function normalizeInboxFilename(rawName: string, contentType: string): string {
+    const cleaned = rawName
+        .replace(/[\\/]/g, '-')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 180)
+    const ext = extFromContentType(contentType)
+    const dotIdx = cleaned.lastIndexOf('.')
+    const stem = (dotIdx > 0 ? cleaned.slice(0, dotIdx) : cleaned).toLowerCase()
+    const existingExt = dotIdx > 0 ? cleaned.slice(dotIdx) : ''
+    const isGeneric = !stem || ['image', 'file', 'blob', 'screenshot', 'photo', 'untitled'].includes(stem)
+    if (isGeneric) {
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+        return `inbox-${stamp}${existingExt || ext}`
+    }
+    return existingExt ? cleaned : `${cleaned}${ext}`
+}
+
+v1.post('/inbox', async (c) => {
+    const apiToken = c.get('apiToken')
+    if (!hasScope(apiToken, 'posts:write')) return c.json({ error: 'Forbidden', hint: 'Token missing posts:write scope' }, 403)
+    const user = c.get('user')
+    if (!c.env.ATTACHMENTS) return c.json({ error: 'Attachments storage is not configured' }, 500)
+
+    const declaredLength = Number.parseInt(c.req.header('content-length') ?? '', 10)
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_INBOX_UPLOAD_BYTES) {
+        return c.json({ error: 'File exceeds 100MB limit' }, 413)
+    }
+
+    const reqContentType = (c.req.header('content-type') ?? '').toLowerCase()
+    let contentType: string
+    let filename: string
+    let size: number
+    let uploadBody: ReadableStream | ArrayBuffer
+
+    if (reqContentType.includes('multipart/form-data')) {
+        let form: FormData
+        try {
+            form = await c.req.formData()
+        } catch {
+            return c.json({ error: 'Expected multipart/form-data' }, 400)
+        }
+
+        const filePart = form.get('file')
+        if (!isInboxUploadFile(filePart)) return c.json({ error: 'file is required' }, 400)
+
+        contentType = filePart.type || 'application/octet-stream'
+        filename = normalizeInboxFilename(filePart.name, contentType)
+        size = filePart.size
+        uploadBody = filePart.stream()
+    } else {
+        const buf = await c.req.arrayBuffer()
+        contentType = c.req.header('content-type')?.split(';')[0]?.trim() || 'application/octet-stream'
+        const rawFilename = c.req.header('x-filename') || 'file'
+        filename = normalizeInboxFilename(rawFilename, contentType)
+        size = buf.byteLength
+        uploadBody = buf
+    }
+
+    if (!size || size < 1) return c.json({ error: 'File is empty' }, 400)
+    if (size > MAX_INBOX_UPLOAD_BYTES) return c.json({ error: 'File exceeds 100MB limit' }, 413)
+
+    const inboxFolder = await getOrCreateInboxFolder(c.env.DB, user.id)
+    const objectKey = `drive/${user.id}/${Date.now()}-${crypto.randomUUID()}-${filename}`
+
+    try {
+        await c.env.ATTACHMENTS.put(objectKey, uploadBody, {
+            httpMetadata: { contentType },
+            customMetadata: {
+                userId: String(user.id),
+                filename,
+            },
+        })
+
+        const attachment = await createAttachmentForUser(c.env.DB, {
+            user_id: user.id,
+            filename,
+            content_type: contentType,
+            size,
+            url: objectKey,
+            file_last_modified: null,
+            file_etag: null,
+        })
+
+        const driveItem = await createDriveFile(c.env.DB, user.id, {
+            parent_id: inboxFolder.drive_item_id,
+            display_name: filename,
+            attachment_id: attachment.attachment_id,
+        })
+
+        return c.json({ data: { folder: inboxFolder.display_name, drive_item: driveItem, attachment } }, 201)
+    } catch (err) {
+        try {
+            await c.env.ATTACHMENTS.delete(objectKey)
+        } catch (cleanupErr) {
+            console.error('inbox upload cleanup failed — orphaned R2 object', {
+                objectKey,
+                userId: user.id,
+                error: (cleanupErr as Error).message,
+            })
+        }
+        return c.json({ error: (err as Error).message || 'Upload failed' }, 400)
+    }
 })
 
 export default v1

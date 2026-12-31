@@ -4,715 +4,62 @@
 <dict>
 	<key>WFWorkflowActions</key>
 	<array>
-		<!-- Action 0: API Token (filled automatically by Import Question on install) -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.gettext</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>CustomOutputName</key>
-				<string>Lumin API Token</string>
-				<key>UUID</key>
-				<string>11111111-1111-4111-8111-111111111101</string>
-				<key>WFTextActionText</key>
-				<string></string>
-			</dict>
-		</dict>
-
-		<!-- Action 1: Detect the Share Sheet input type ("Safari web page", "URL", "Text", etc.) -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.getitemtype</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>CustomOutputName</key>
-				<string>Input Type</string>
-				<key>UUID</key>
-				<string>11111111-1111-4111-8111-111111111102</string>
-				<key>WFInput</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>Type</key>
-						<string>ExtensionInput</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
-				</dict>
-			</dict>
-		</dict>
-
-		<!-- Action 2: If Input Type contains "Safari" (WFCondition 99 = contains) -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.conditional</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>GroupingIdentifier</key>
-				<string>11111111-1111-4111-8111-111111111103</string>
-				<key>WFCondition</key>
-				<integer>99</integer>
-				<key>WFConditionalActionString</key>
-				<string>Safari</string>
-				<key>WFControlFlowMode</key>
-				<integer>0</integer>
-				<key>WFInput</key>
-				<dict>
-					<key>Type</key>
-					<string>Variable</string>
-					<key>Variable</key>
-					<dict>
-						<key>Value</key>
-						<dict>
-							<key>OutputName</key>
-							<string>Input Type</string>
-							<key>OutputUUID</key>
-							<string>11111111-1111-4111-8111-111111111102</string>
-							<key>Type</key>
-							<string>ActionOutput</string>
-						</dict>
-						<key>WFSerializationType</key>
-						<string>WFTextTokenAttachment</string>
-					</dict>
-				</dict>
-			</dict>
-		</dict>
-
-		<!-- Action 3 (Safari branch): Read Page URL -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.properties.safariwebpage</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>CustomOutputName</key>
-				<string>Safari URL</string>
-				<key>UUID</key>
-				<string>11111111-1111-4111-8111-111111111104</string>
-				<key>WFContentItemPropertyName</key>
-				<string>Page URL</string>
-				<key>WFInput</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>Type</key>
-						<string>ExtensionInput</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
-				</dict>
-			</dict>
-		</dict>
-
-		<!-- Action 4 (Safari branch): Set BookmarkURL variable -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.setvariable</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>WFInput</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>OutputName</key>
-						<string>Safari URL</string>
-						<key>OutputUUID</key>
-						<string>11111111-1111-4111-8111-111111111104</string>
-						<key>Type</key>
-						<string>ActionOutput</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
-				</dict>
-				<key>WFVariableName</key>
-				<string>BookmarkURL</string>
-			</dict>
-		</dict>
-
-		<!-- Action 5 (Safari branch): Read Highlighted Text (Page Selection) -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.properties.safariwebpage</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>CustomOutputName</key>
-				<string>Safari Selection</string>
-				<key>UUID</key>
-				<string>11111111-1111-4111-8111-111111111105</string>
-				<key>WFContentItemPropertyName</key>
-				<string>Page Selection</string>
-				<key>WFInput</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>Type</key>
-						<string>ExtensionInput</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
-				</dict>
-			</dict>
-		</dict>
-
-		<!-- Action 6 (Safari branch): Set HighlightedText variable -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.setvariable</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>WFInput</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>OutputName</key>
-						<string>Safari Selection</string>
-						<key>OutputUUID</key>
-						<string>11111111-1111-4111-8111-111111111105</string>
-						<key>Type</key>
-						<string>ActionOutput</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
-				</dict>
-				<key>WFVariableName</key>
-				<string>HighlightedText</string>
-			</dict>
-		</dict>
-
-		<!-- Action 7: Otherwise (non-Safari apps: Indigo, Chrome, X, Messages, etc.) -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.conditional</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>GroupingIdentifier</key>
-				<string>11111111-1111-4111-8111-111111111103</string>
-				<key>WFControlFlowMode</key>
-				<integer>1</integer>
-			</dict>
-		</dict>
-
-		<!-- Action 8 (Non-Safari branch): Extract URL(s) from Share Sheet input -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.detect.link</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>CustomOutputName</key>
-				<string>Detected URLs</string>
-				<key>UUID</key>
-				<string>11111111-1111-4111-8111-111111111106</string>
-				<key>WFInput</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>attachmentsByRange</key>
-						<dict>
-							<key>{0, 1}</key>
-							<dict>
-								<key>Type</key>
-								<string>ExtensionInput</string>
-							</dict>
-						</dict>
-						<key>string</key>
-						<string>&#xFFFC;</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenString</string>
-				</dict>
-			</dict>
-		</dict>
-
-		<!-- Action 9 (Non-Safari branch): Take the first detected URL -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.getitemfromlist</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>CustomOutputName</key>
-				<string>Fallback URL</string>
-				<key>UUID</key>
-				<string>11111111-1111-4111-8111-111111111107</string>
-				<key>WFInput</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>OutputName</key>
-						<string>Detected URLs</string>
-						<key>OutputUUID</key>
-						<string>11111111-1111-4111-8111-111111111106</string>
-						<key>Type</key>
-						<string>ActionOutput</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
-				</dict>
-				<key>WFItemSpecifier</key>
-				<string>First Item</string>
-			</dict>
-		</dict>
-
-		<!-- Action 10 (Non-Safari branch): Set BookmarkURL variable -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.setvariable</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>WFInput</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>OutputName</key>
-						<string>Fallback URL</string>
-						<key>OutputUUID</key>
-						<string>11111111-1111-4111-8111-111111111107</string>
-						<key>Type</key>
-						<string>ActionOutput</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
-				</dict>
-				<key>WFVariableName</key>
-				<string>BookmarkURL</string>
-			</dict>
-		</dict>
-
-		<!-- Action 11 (Non-Safari branch): Empty text for HighlightedText -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.gettext</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>CustomOutputName</key>
-				<string>Empty Selection</string>
-				<key>UUID</key>
-				<string>11111111-1111-4111-8111-111111111108</string>
-				<key>WFTextActionText</key>
-				<string></string>
-			</dict>
-		</dict>
-
-		<!-- Action 12 (Non-Safari branch): Set HighlightedText variable to empty -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.setvariable</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>WFInput</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>OutputName</key>
-						<string>Empty Selection</string>
-						<key>OutputUUID</key>
-						<string>11111111-1111-4111-8111-111111111108</string>
-						<key>Type</key>
-						<string>ActionOutput</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
-				</dict>
-				<key>WFVariableName</key>
-				<string>HighlightedText</string>
-			</dict>
-		</dict>
-
-		<!-- Action 13: End If -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.conditional</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>GroupingIdentifier</key>
-				<string>11111111-1111-4111-8111-111111111103</string>
-				<key>WFControlFlowMode</key>
-				<integer>2</integer>
-			</dict>
-		</dict>
-
-		<!-- Action 14: Extract Page Title from Share Sheet input -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.getitemname</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>CustomOutputName</key>
-				<string>Page Title</string>
-				<key>UUID</key>
-				<string>11111111-1111-4111-8111-111111111109</string>
-				<key>WFInput</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>Type</key>
-						<string>ExtensionInput</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
-				</dict>
-			</dict>
-		</dict>
-
-		<!-- Action 4: POST bookmark to Lumin /api/v1/posts -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.downloadurl</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>CustomOutputName</key>
-				<string>API Response</string>
-				<key>UUID</key>
-				<string>11111111-1111-4111-8111-111111111110</string>
-				<key>WFHTTPBodyType</key>
-				<string>JSON</string>
-				<key>WFHTTPHeaders</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>WFDictionaryFieldValueItems</key>
-						<array>
-							<dict>
-								<key>WFItemType</key>
-								<integer>0</integer>
-								<key>WFKey</key>
-								<dict>
-									<key>Value</key>
-									<dict>
-										<key>string</key>
-										<string>Authorization</string>
-									</dict>
-									<key>WFSerializationType</key>
-									<string>WFTextTokenString</string>
-								</dict>
-								<key>WFValue</key>
-								<dict>
-									<key>Value</key>
-									<dict>
-										<key>attachmentsByRange</key>
-										<dict>
-											<key>{7, 1}</key>
-											<dict>
-												<key>OutputName</key>
-												<string>Lumin API Token</string>
-												<key>OutputUUID</key>
-												<string>11111111-1111-4111-8111-111111111101</string>
-												<key>Type</key>
-												<string>ActionOutput</string>
-											</dict>
-										</dict>
-										<key>string</key>
-										<string>Bearer &#xFFFC;</string>
-									</dict>
-									<key>WFSerializationType</key>
-									<string>WFTextTokenString</string>
-								</dict>
-							</dict>
-							<dict>
-								<key>WFItemType</key>
-								<integer>0</integer>
-								<key>WFKey</key>
-								<dict>
-									<key>Value</key>
-									<dict>
-										<key>string</key>
-										<string>Content-Type</string>
-									</dict>
-									<key>WFSerializationType</key>
-									<string>WFTextTokenString</string>
-								</dict>
-								<key>WFValue</key>
-								<dict>
-									<key>Value</key>
-									<dict>
-										<key>string</key>
-										<string>application/json</string>
-									</dict>
-									<key>WFSerializationType</key>
-									<string>WFTextTokenString</string>
-								</dict>
-							</dict>
-						</array>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFDictionaryFieldValue</string>
-				</dict>
-				<key>WFHTTPMethod</key>
-				<string>POST</string>
-				<key>WFJSONValues</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>WFDictionaryFieldValueItems</key>
-						<array>
-							<dict>
-								<key>WFItemType</key>
-								<integer>0</integer>
-								<key>WFKey</key>
-								<dict>
-									<key>Value</key>
-									<dict>
-										<key>string</key>
-										<string>url</string>
-									</dict>
-									<key>WFSerializationType</key>
-									<string>WFTextTokenString</string>
-								</dict>
-								<key>WFValue</key>
-								<dict>
-									<key>Value</key>
-									<dict>
-										<key>attachmentsByRange</key>
-										<dict>
-											<key>{0, 1}</key>
-											<dict>
-												<key>Type</key>
-												<string>Variable</string>
-												<key>VariableName</key>
-												<string>BookmarkURL</string>
-											</dict>
-										</dict>
-										<key>string</key>
-										<string>&#xFFFC;</string>
-									</dict>
-									<key>WFSerializationType</key>
-									<string>WFTextTokenString</string>
-								</dict>
-							</dict>
-							<dict>
-								<key>WFItemType</key>
-								<integer>0</integer>
-								<key>WFKey</key>
-								<dict>
-									<key>Value</key>
-									<dict>
-										<key>string</key>
-										<string>title</string>
-									</dict>
-									<key>WFSerializationType</key>
-									<string>WFTextTokenString</string>
-								</dict>
-								<key>WFValue</key>
-								<dict>
-									<key>Value</key>
-									<dict>
-										<key>attachmentsByRange</key>
-										<dict>
-											<key>{0, 1}</key>
-											<dict>
-												<key>OutputName</key>
-												<string>Page Title</string>
-												<key>OutputUUID</key>
-												<string>11111111-1111-4111-8111-111111111109</string>
-												<key>Type</key>
-												<string>ActionOutput</string>
-											</dict>
-										</dict>
-										<key>string</key>
-										<string>&#xFFFC;</string>
-									</dict>
-									<key>WFSerializationType</key>
-									<string>WFTextTokenString</string>
-								</dict>
-							</dict>
-							<dict>
-								<key>WFItemType</key>
-								<integer>0</integer>
-								<key>WFKey</key>
-								<dict>
-									<key>Value</key>
-									<dict>
-										<key>string</key>
-										<string>short_description</string>
-									</dict>
-									<key>WFSerializationType</key>
-									<string>WFTextTokenString</string>
-								</dict>
-								<key>WFValue</key>
-								<dict>
-									<key>Value</key>
-									<dict>
-										<key>attachmentsByRange</key>
-										<dict>
-											<key>{0, 1}</key>
-											<dict>
-												<key>Type</key>
-												<string>Variable</string>
-												<key>VariableName</key>
-												<string>HighlightedText</string>
-											</dict>
-										</dict>
-										<key>string</key>
-										<string>&#xFFFC;</string>
-									</dict>
-									<key>WFSerializationType</key>
-									<string>WFTextTokenString</string>
-								</dict>
-							</dict>
-						</array>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFDictionaryFieldValue</string>
-				</dict>
-				<key>WFURL</key>
-				<string>https://d11.me/api/v1/posts</string>
-			</dict>
-		</dict>
-
-		<!-- Action 5: Read "error" field from JSON response -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.getvalueforkey</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>CustomOutputName</key>
-				<string>API Error</string>
-				<key>UUID</key>
-				<string>11111111-1111-4111-8111-111111111111</string>
-				<key>WFDictionaryKey</key>
-				<string>error</string>
-				<key>WFInput</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>OutputName</key>
-						<string>API Response</string>
-						<key>OutputUUID</key>
-						<string>11111111-1111-4111-8111-111111111110</string>
-						<key>Type</key>
-						<string>ActionOutput</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
-				</dict>
-			</dict>
-		</dict>
-
-		<!-- Action 6: If API Error has any value -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.conditional</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>GroupingIdentifier</key>
-				<string>11111111-1111-4111-8111-111111111112</string>
-				<key>WFCondition</key>
-				<integer>100</integer>
-				<key>WFControlFlowMode</key>
-				<integer>0</integer>
-				<key>WFInput</key>
-				<dict>
-					<key>Type</key>
-					<string>Variable</string>
-					<key>Variable</key>
-					<dict>
-						<key>Value</key>
-						<dict>
-							<key>OutputName</key>
-							<string>API Error</string>
-							<key>OutputUUID</key>
-							<string>11111111-1111-4111-8111-111111111111</string>
-							<key>Type</key>
-							<string>ActionOutput</string>
-						</dict>
-						<key>WFSerializationType</key>
-						<string>WFTextTokenAttachment</string>
-					</dict>
-				</dict>
-			</dict>
-		</dict>
-
-		<!-- Action 7: Error notification -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.notification</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>WFNotificationActionBody</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>attachmentsByRange</key>
-						<dict>
-							<key>{16, 1}</key>
-							<dict>
-								<key>OutputName</key>
-								<string>API Error</string>
-								<key>OutputUUID</key>
-								<string>11111111-1111-4111-8111-111111111111</string>
-								<key>Type</key>
-								<string>ActionOutput</string>
-							</dict>
-						</dict>
-						<key>string</key>
-						<string>Could not save: &#xFFFC;</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenString</string>
-				</dict>
-				<key>WFNotificationActionTitle</key>
-				<string>Lumin</string>
-			</dict>
-		</dict>
-
-		<!-- Action 8: Otherwise -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.conditional</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>GroupingIdentifier</key>
-				<string>11111111-1111-4111-8111-111111111112</string>
-				<key>WFControlFlowMode</key>
-				<integer>1</integer>
-			</dict>
-		</dict>
-
-		<!-- Action 9: Success notification -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.notification</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>WFNotificationActionBody</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>attachmentsByRange</key>
-						<dict>
-							<key>{0, 1}</key>
-							<dict>
-								<key>OutputName</key>
-								<string>Page Title</string>
-								<key>OutputUUID</key>
-								<string>11111111-1111-4111-8111-111111111109</string>
-								<key>Type</key>
-								<string>ActionOutput</string>
-							</dict>
-						</dict>
-						<key>string</key>
-						<string>&#xFFFC;</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenString</string>
-				</dict>
-				<key>WFNotificationActionTitle</key>
-				<string>Saved to Lumin</string>
-			</dict>
-		</dict>
-
-		<!-- Action 10: End If -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.conditional</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>GroupingIdentifier</key>
-				<string>11111111-1111-4111-8111-111111111112</string>
-				<key>WFControlFlowMode</key>
-				<integer>2</integer>
-			</dict>
-		</dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.gettext</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>Lumin API Token</string><key>UUID</key><string>11111111-1111-4111-8111-000000000001</string><key>WFTextActionText</key><string></string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.getitemfromlist</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>First Input</string><key>UUID</key><string>11111111-1111-4111-8111-000000000002</string><key>WFInput</key><dict><key>Value</key><dict><key>Type</key><string>ExtensionInput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict><key>WFItemSpecifier</key><string>First Item</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.getitemtype</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>Input Type</string><key>UUID</key><string>11111111-1111-4111-8111-000000000003</string><key>WFInput</key><dict><key>Value</key><dict><key>OutputName</key><string>First Input</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000002</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.conditional</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000004</string><key>WFCondition</key><integer>99</integer><key>WFConditionalActionString</key><string>Safari</string><key>WFControlFlowMode</key><integer>0</integer><key>WFInput</key><dict><key>Type</key><string>Variable</string><key>Variable</key><dict><key>Value</key><dict><key>OutputName</key><string>Input Type</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000003</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict></dict></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.properties.safariwebpage</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>Safari URL</string><key>UUID</key><string>11111111-1111-4111-8111-000000000007</string><key>WFContentItemPropertyName</key><string>Page URL</string><key>WFInput</key><dict><key>Value</key><dict><key>Type</key><string>ExtensionInput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.setvariable</string><key>WFWorkflowActionParameters</key><dict><key>WFInput</key><dict><key>Value</key><dict><key>OutputName</key><string>Safari URL</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000007</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict><key>WFVariableName</key><string>BookmarkURL</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.properties.safariwebpage</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>Safari Selection</string><key>UUID</key><string>11111111-1111-4111-8111-000000000008</string><key>WFContentItemPropertyName</key><string>Page Selection</string><key>WFInput</key><dict><key>Value</key><dict><key>Type</key><string>ExtensionInput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.setvariable</string><key>WFWorkflowActionParameters</key><dict><key>WFInput</key><dict><key>Value</key><dict><key>OutputName</key><string>Safari Selection</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000008</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict><key>WFVariableName</key><string>HighlightedText</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.gettext</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>Mode Bookmark</string><key>UUID</key><string>11111111-1111-4111-8111-000000000009</string><key>WFTextActionText</key><string>bookmark</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.setvariable</string><key>WFWorkflowActionParameters</key><dict><key>WFInput</key><dict><key>Value</key><dict><key>OutputName</key><string>Mode Bookmark</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000009</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict><key>WFVariableName</key><string>SaveMode</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.conditional</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000004</string><key>WFControlFlowMode</key><integer>1</integer></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.conditional</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000005</string><key>WFCondition</key><integer>4</integer><key>WFConditionalActionString</key><string>URL</string><key>WFControlFlowMode</key><integer>0</integer><key>WFInput</key><dict><key>Type</key><string>Variable</string><key>Variable</key><dict><key>Value</key><dict><key>OutputName</key><string>Input Type</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000003</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict></dict></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.detect.link</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>Detected URLs</string><key>UUID</key><string>11111111-1111-4111-8111-000000000010</string><key>WFInput</key><dict><key>Value</key><dict><key>attachmentsByRange</key><dict><key>{0, 1}</key><dict><key>Type</key><string>ExtensionInput</string></dict></dict><key>string</key><string>&#xFFFC;</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.getitemfromlist</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>Fallback URL</string><key>UUID</key><string>11111111-1111-4111-8111-000000000011</string><key>WFInput</key><dict><key>Value</key><dict><key>OutputName</key><string>Detected URLs</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000010</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict><key>WFItemSpecifier</key><string>First Item</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.setvariable</string><key>WFWorkflowActionParameters</key><dict><key>WFInput</key><dict><key>Value</key><dict><key>OutputName</key><string>Fallback URL</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000011</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict><key>WFVariableName</key><string>BookmarkURL</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.gettext</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>Empty Selection</string><key>UUID</key><string>11111111-1111-4111-8111-000000000012</string><key>WFTextActionText</key><string></string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.setvariable</string><key>WFWorkflowActionParameters</key><dict><key>WFInput</key><dict><key>Value</key><dict><key>OutputName</key><string>Empty Selection</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000012</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict><key>WFVariableName</key><string>HighlightedText</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.gettext</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>Mode Bookmark</string><key>UUID</key><string>11111111-1111-4111-8111-000000000013</string><key>WFTextActionText</key><string>bookmark</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.setvariable</string><key>WFWorkflowActionParameters</key><dict><key>WFInput</key><dict><key>Value</key><dict><key>OutputName</key><string>Mode Bookmark</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000013</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict><key>WFVariableName</key><string>SaveMode</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.conditional</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000005</string><key>WFControlFlowMode</key><integer>1</integer></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.conditional</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000006</string><key>WFCondition</key><integer>99</integer><key>WFConditionalActionString</key><string>Text</string><key>WFControlFlowMode</key><integer>0</integer><key>WFInput</key><dict><key>Type</key><string>Variable</string><key>Variable</key><dict><key>Value</key><dict><key>OutputName</key><string>Input Type</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000003</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict></dict></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.detect.link</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>Detected URLs</string><key>UUID</key><string>11111111-1111-4111-8111-000000000014</string><key>WFInput</key><dict><key>Value</key><dict><key>attachmentsByRange</key><dict><key>{0, 1}</key><dict><key>Type</key><string>ExtensionInput</string></dict></dict><key>string</key><string>&#xFFFC;</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.getitemfromlist</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>Fallback URL</string><key>UUID</key><string>11111111-1111-4111-8111-000000000015</string><key>WFInput</key><dict><key>Value</key><dict><key>OutputName</key><string>Detected URLs</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000014</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict><key>WFItemSpecifier</key><string>First Item</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.setvariable</string><key>WFWorkflowActionParameters</key><dict><key>WFInput</key><dict><key>Value</key><dict><key>OutputName</key><string>Fallback URL</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000015</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict><key>WFVariableName</key><string>BookmarkURL</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.gettext</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>Empty Selection</string><key>UUID</key><string>11111111-1111-4111-8111-000000000016</string><key>WFTextActionText</key><string></string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.setvariable</string><key>WFWorkflowActionParameters</key><dict><key>WFInput</key><dict><key>Value</key><dict><key>OutputName</key><string>Empty Selection</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000016</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict><key>WFVariableName</key><string>HighlightedText</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.gettext</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>Mode Bookmark</string><key>UUID</key><string>11111111-1111-4111-8111-000000000017</string><key>WFTextActionText</key><string>bookmark</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.setvariable</string><key>WFWorkflowActionParameters</key><dict><key>WFInput</key><dict><key>Value</key><dict><key>OutputName</key><string>Mode Bookmark</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000017</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict><key>WFVariableName</key><string>SaveMode</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.conditional</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000006</string><key>WFControlFlowMode</key><integer>1</integer></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.gettext</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>Mode Inbox</string><key>UUID</key><string>11111111-1111-4111-8111-000000000018</string><key>WFTextActionText</key><string>inbox</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.setvariable</string><key>WFWorkflowActionParameters</key><dict><key>WFInput</key><dict><key>Value</key><dict><key>OutputName</key><string>Mode Inbox</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000018</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict><key>WFVariableName</key><string>SaveMode</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.conditional</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000006</string><key>WFControlFlowMode</key><integer>2</integer></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.conditional</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000005</string><key>WFControlFlowMode</key><integer>2</integer></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.conditional</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000004</string><key>WFControlFlowMode</key><integer>2</integer></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.conditional</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000019</string><key>WFCondition</key><integer>4</integer><key>WFConditionalActionString</key><string>inbox</string><key>WFControlFlowMode</key><integer>0</integer><key>WFInput</key><dict><key>Type</key><string>Variable</string><key>Variable</key><dict><key>Value</key><dict><key>Type</key><string>Variable</string><key>VariableName</key><string>SaveMode</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict></dict></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.repeat.each</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000020</string><key>WFControlFlowMode</key><integer>0</integer><key>WFInput</key><dict><key>Value</key><dict><key>Type</key><string>ExtensionInput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.getitemname</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>Uploaded File</string><key>UUID</key><string>11111111-1111-4111-8111-000000000021</string><key>WFInput</key><dict><key>Value</key><dict><key>Type</key><string>Variable</string><key>VariableName</key><string>Repeat Item</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.downloadurl</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>Inbox Response</string><key>UUID</key><string>11111111-1111-4111-8111-000000000022</string><key>WFHTTPBodyType</key><string>File</string><key>WFHTTPHeaders</key><dict><key>Value</key><dict><key>WFDictionaryFieldValueItems</key><array><dict><key>WFItemType</key><integer>0</integer><key>WFKey</key><dict><key>Value</key><dict><key>string</key><string>Authorization</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict><key>WFValue</key><dict><key>Value</key><dict><key>attachmentsByRange</key><dict><key>{7, 1}</key><dict><key>OutputName</key><string>Lumin API Token</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000001</string><key>Type</key><string>ActionOutput</string></dict></dict><key>string</key><string>Bearer &#xFFFC;</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict></dict><dict><key>WFItemType</key><integer>0</integer><key>WFKey</key><dict><key>Value</key><dict><key>string</key><string>X-Filename</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict><key>WFValue</key><dict><key>Value</key><dict><key>attachmentsByRange</key><dict><key>{0, 1}</key><dict><key>OutputName</key><string>Uploaded File</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000021</string><key>Type</key><string>ActionOutput</string></dict></dict><key>string</key><string>&#xFFFC;</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict></dict></array></dict><key>WFSerializationType</key><string>WFDictionaryFieldValue</string></dict><key>WFHTTPMethod</key><string>POST</string><key>WFRequestVariable</key><dict><key>Value</key><dict><key>Type</key><string>Variable</string><key>VariableName</key><string>Repeat Item</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict><key>WFURL</key><string>https://d11.me/api/v1/inbox</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.getvalueforkey</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>Inbox Error</string><key>UUID</key><string>11111111-1111-4111-8111-000000000023</string><key>WFDictionaryKey</key><string>error</string><key>WFInput</key><dict><key>Value</key><dict><key>OutputName</key><string>Inbox Response</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000022</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.conditional</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000024</string><key>WFCondition</key><integer>100</integer><key>WFControlFlowMode</key><integer>0</integer><key>WFInput</key><dict><key>Type</key><string>Variable</string><key>Variable</key><dict><key>Value</key><dict><key>OutputName</key><string>Inbox Error</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000023</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict></dict></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.notification</string><key>WFWorkflowActionParameters</key><dict><key>WFNotificationActionBody</key><dict><key>Value</key><dict><key>attachmentsByRange</key><dict><key>{16, 1}</key><dict><key>OutputName</key><string>Inbox Error</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000023</string><key>Type</key><string>ActionOutput</string></dict></dict><key>string</key><string>Could not save: &#xFFFC;</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict><key>WFNotificationActionTitle</key><string>Lumin</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.conditional</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000024</string><key>WFControlFlowMode</key><integer>1</integer></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.notification</string><key>WFWorkflowActionParameters</key><dict><key>WFNotificationActionBody</key><dict><key>Value</key><dict><key>attachmentsByRange</key><dict><key>{0, 1}</key><dict><key>OutputName</key><string>Uploaded File</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000021</string><key>Type</key><string>ActionOutput</string></dict></dict><key>string</key><string>&#xFFFC;</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict><key>WFNotificationActionTitle</key><string>Saved to Lumin Inbox</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.conditional</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000024</string><key>WFControlFlowMode</key><integer>2</integer></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.repeat.each</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000020</string><key>WFControlFlowMode</key><integer>2</integer></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.conditional</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000019</string><key>WFControlFlowMode</key><integer>1</integer></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.getitemname</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>Page Title</string><key>UUID</key><string>11111111-1111-4111-8111-000000000025</string><key>WFInput</key><dict><key>Value</key><dict><key>Type</key><string>ExtensionInput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.downloadurl</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>API Response</string><key>UUID</key><string>11111111-1111-4111-8111-000000000026</string><key>WFHTTPBodyType</key><string>JSON</string><key>WFHTTPHeaders</key><dict><key>Value</key><dict><key>WFDictionaryFieldValueItems</key><array><dict><key>WFItemType</key><integer>0</integer><key>WFKey</key><dict><key>Value</key><dict><key>string</key><string>Authorization</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict><key>WFValue</key><dict><key>Value</key><dict><key>attachmentsByRange</key><dict><key>{7, 1}</key><dict><key>OutputName</key><string>Lumin API Token</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000001</string><key>Type</key><string>ActionOutput</string></dict></dict><key>string</key><string>Bearer &#xFFFC;</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict></dict><dict><key>WFItemType</key><integer>0</integer><key>WFKey</key><dict><key>Value</key><dict><key>string</key><string>Content-Type</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict><key>WFValue</key><dict><key>Value</key><dict><key>string</key><string>application/json</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict></dict></array></dict><key>WFSerializationType</key><string>WFDictionaryFieldValue</string></dict><key>WFHTTPMethod</key><string>POST</string><key>WFJSONValues</key><dict><key>Value</key><dict><key>WFDictionaryFieldValueItems</key><array><dict><key>WFItemType</key><integer>0</integer><key>WFKey</key><dict><key>Value</key><dict><key>string</key><string>url</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict><key>WFValue</key><dict><key>Value</key><dict><key>attachmentsByRange</key><dict><key>{0, 1}</key><dict><key>Type</key><string>Variable</string><key>VariableName</key><string>BookmarkURL</string></dict></dict><key>string</key><string>&#xFFFC;</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict></dict><dict><key>WFItemType</key><integer>0</integer><key>WFKey</key><dict><key>Value</key><dict><key>string</key><string>title</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict><key>WFValue</key><dict><key>Value</key><dict><key>attachmentsByRange</key><dict><key>{0, 1}</key><dict><key>OutputName</key><string>Page Title</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000025</string><key>Type</key><string>ActionOutput</string></dict></dict><key>string</key><string>&#xFFFC;</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict></dict><dict><key>WFItemType</key><integer>0</integer><key>WFKey</key><dict><key>Value</key><dict><key>string</key><string>short_description</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict><key>WFValue</key><dict><key>Value</key><dict><key>attachmentsByRange</key><dict><key>{0, 1}</key><dict><key>Type</key><string>Variable</string><key>VariableName</key><string>HighlightedText</string></dict></dict><key>string</key><string>&#xFFFC;</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict></dict></array></dict><key>WFSerializationType</key><string>WFDictionaryFieldValue</string></dict><key>WFURL</key><string>https://d11.me/api/v1/posts</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.getvalueforkey</string><key>WFWorkflowActionParameters</key><dict><key>CustomOutputName</key><string>API Error</string><key>UUID</key><string>11111111-1111-4111-8111-000000000027</string><key>WFDictionaryKey</key><string>error</string><key>WFInput</key><dict><key>Value</key><dict><key>OutputName</key><string>API Response</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000026</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.conditional</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000028</string><key>WFCondition</key><integer>100</integer><key>WFControlFlowMode</key><integer>0</integer><key>WFInput</key><dict><key>Type</key><string>Variable</string><key>Variable</key><dict><key>Value</key><dict><key>OutputName</key><string>API Error</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000027</string><key>Type</key><string>ActionOutput</string></dict><key>WFSerializationType</key><string>WFTextTokenAttachment</string></dict></dict></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.notification</string><key>WFWorkflowActionParameters</key><dict><key>WFNotificationActionBody</key><dict><key>Value</key><dict><key>attachmentsByRange</key><dict><key>{16, 1}</key><dict><key>OutputName</key><string>API Error</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000027</string><key>Type</key><string>ActionOutput</string></dict></dict><key>string</key><string>Could not save: &#xFFFC;</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict><key>WFNotificationActionTitle</key><string>Lumin</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.conditional</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000028</string><key>WFControlFlowMode</key><integer>1</integer></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.notification</string><key>WFWorkflowActionParameters</key><dict><key>WFNotificationActionBody</key><dict><key>Value</key><dict><key>attachmentsByRange</key><dict><key>{0, 1}</key><dict><key>OutputName</key><string>Page Title</string><key>OutputUUID</key><string>11111111-1111-4111-8111-000000000025</string><key>Type</key><string>ActionOutput</string></dict></dict><key>string</key><string>&#xFFFC;</string></dict><key>WFSerializationType</key><string>WFTextTokenString</string></dict><key>WFNotificationActionTitle</key><string>Saved to Lumin</string></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.conditional</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000028</string><key>WFControlFlowMode</key><integer>2</integer></dict></dict>
+		<dict><key>WFWorkflowActionIdentifier</key><string>is.workflow.actions.conditional</string><key>WFWorkflowActionParameters</key><dict><key>GroupingIdentifier</key><string>11111111-1111-4111-8111-000000000019</string><key>WFControlFlowMode</key><integer>2</integer></dict></dict>
 	</array>
-
 	<key>WFWorkflowClientVersion</key>
 	<string>2605.0.5</string>
 	<key>WFWorkflowHasOutputFallback</key>
@@ -720,10 +67,10 @@
 	<key>WFWorkflowIcon</key>
 	<dict>
 		<key>WFWorkflowIconGlyphNumber</key>
-		<integer>59761</integer>
+		<integer>59722</integer>
 		<key>WFWorkflowIconStartColor</key>
 		<integer>463140863</integer>
-		</dict>
+	</dict>
 	<key>WFWorkflowImportQuestions</key>
 	<array>
 		<dict>
@@ -744,6 +91,10 @@
 		<string>WFSafariWebPageContentItem</string>
 		<string>WFURLContentItem</string>
 		<string>WFStringContentItem</string>
+		<string>WFImageContentItem</string>
+		<string>WFPhotoMediaContentItem</string>
+		<string>WFPDFContentItem</string>
+		<string>WFGenericFileContentItem</string>
 	</array>
 	<key>WFWorkflowMinimumClientVersion</key>
 	<integer>900</integer>

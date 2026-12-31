@@ -1,6 +1,8 @@
 # Save to Lumin — iOS & macOS Shortcut
 
-Save bookmarks directly from the iOS or macOS Share Sheet (Safari, Chrome, X, Reddit, News, Messages, etc.) into Lumin via `POST https://d11.me/api/v1/posts`.
+Universal Share Sheet shortcut for iOS and macOS:
+- **Webpages & URLs** (Safari, Indigo, Chrome, X, Reddit, News, Messages) → saved to **Lumin Bookmarks** via `POST https://d11.me/api/v1/posts` (with highlighted text captured from Safari as `short_description`).
+- **Screenshots, Photos, Images, PDFs & Files** (iOS Screenshot preview, Photos, Files, macOS Finder Quick Actions) → uploaded to your **`Inbox` folder in Lumin Drive** (`/drive`) via `POST https://d11.me/api/v1/inbox` (auto-created on first use).
 
 - **Generator script:** [scripts/generate-ios-shortcut.ts](../scripts/generate-ios-shortcut.ts)
 - **Signed shortcut (served publicly):** [public/shortcuts/SaveToLumin.shortcut](../public/shortcuts/SaveToLumin.shortcut)
@@ -27,14 +29,16 @@ Save bookmarks directly from the iOS or macOS Share Sheet (Safari, Chrome, X, Re
   2. Click **Set Up Shortcut**, paste your `posts:write` token, and click **Add Shortcut**.
   3. With iCloud Sync enabled for Shortcuts, it will automatically appear on your iPhone and iPad.
 
-### 3. Use from iOS Safari
-1. Open any webpage in **Safari** (or another app with a URL).
-   - **Optional — capture highlighted text:** Highlight a passage on the page first, then use **Safari's bottom toolbar Share button** (not the floating *"Share…"* option in the text-selection popup). The highlighted text is saved to the bookmark's description (`short_description`).
-2. Tap the **Share** button.
-3. Scroll down and tap **SaveToLumin** (you can pin it to Favorites via **Edit Actions...**).
-4. On the first run, iOS will ask permission to read the Safari webpage and send data to `d11.me` — tap **Always Allow**.
-5. You will receive a **"Saved to Lumin"** notification with the page title, and the bookmark will appear in Lumin Bookmarks.
-   - If the URL is already saved, you will see **`Could not save: url already exists`**.
+### 3. Use from iOS & macOS
+- **Bookmarks (Safari, Indigo, Chrome, Messages, etc.):**
+  1. Tap **Share → SaveToLumin**.
+  2. **Optional — capture highlighted text in Safari:** Highlight a passage first, then use **Safari's bottom toolbar Share button** (not the floating *"Share…"* option in the text-selection popup). The highlighted text is saved to the bookmark's description (`short_description`).
+  3. You will receive a **"Saved to Lumin"** notification (or `Could not save: url already exists` on duplicates).
+- **Screenshots, Photos, PDFs & Files:**
+  1. Take a screenshot and tap its thumbnail (or select one or more photos/PDFs in Photos or Files).
+  2. Tap **Share → SaveToLumin**.
+  3. Each item uploads to your root **`Inbox`** folder in Lumin Drive (`/drive`) and shows a **"Saved to Lumin Inbox"** notification. (For screenshots, you can tap **Done → Delete Screenshot** afterward so it never clutters your Camera Roll.)
+- **First run:** iOS will ask permission to access webpage contents / send data to `d11.me` — tap **Always Allow**.
 
 ### Updating or Rotating Your Token
 If you rotate or revoke your token in Lumin Settings:
