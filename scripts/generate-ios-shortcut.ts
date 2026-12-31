@@ -33,16 +33,17 @@ function xmlEscape(value: string): string {
 
 const UUIDS = {
     token: '11111111-1111-4111-8111-111111111101',
-    safariUrl: '11111111-1111-4111-8111-111111111102',
-    urlIfGroup: '11111111-1111-4111-8111-111111111103',
-    detectedUrls: '11111111-1111-4111-8111-111111111104',
-    fallbackUrl: '11111111-1111-4111-8111-111111111105',
-    bookmarkUrl: '11111111-1111-4111-8111-111111111106',
-    pageTitle: '11111111-1111-4111-8111-111111111107',
-    pageSelection: '11111111-1111-4111-8111-111111111108',
-    apiResponse: '11111111-1111-4111-8111-111111111109',
-    apiError: '11111111-1111-4111-8111-111111111110',
-    errIfGroup: '11111111-1111-4111-8111-111111111111',
+    inputType: '11111111-1111-4111-8111-111111111102',
+    typeIfGroup: '11111111-1111-4111-8111-111111111103',
+    safariUrl: '11111111-1111-4111-8111-111111111104',
+    pageSelection: '11111111-1111-4111-8111-111111111105',
+    detectedUrls: '11111111-1111-4111-8111-111111111106',
+    fallbackUrl: '11111111-1111-4111-8111-111111111107',
+    emptySelection: '11111111-1111-4111-8111-111111111108',
+    pageTitle: '11111111-1111-4111-8111-111111111109',
+    apiResponse: '11111111-1111-4111-8111-111111111110',
+    apiError: '11111111-1111-4111-8111-111111111111',
+    errIfGroup: '11111111-1111-4111-8111-111111111112',
 } as const
 
 const endpoint = xmlEscape(`${baseUrl}/api/v1/posts`)
@@ -69,7 +70,66 @@ const plistXml = `<?xml version="1.0" encoding="UTF-8"?>
 \t\t\t</dict>
 \t\t</dict>
 
-\t\t<!-- Action 1: Read Page URL if input is a Safari Web Page -->
+\t\t<!-- Action 1: Detect the Share Sheet input type ("Safari web page", "URL", "Text", etc.) -->
+\t\t<dict>
+\t\t\t<key>WFWorkflowActionIdentifier</key>
+\t\t\t<string>is.workflow.actions.getitemtype</string>
+\t\t\t<key>WFWorkflowActionParameters</key>
+\t\t\t<dict>
+\t\t\t\t<key>CustomOutputName</key>
+\t\t\t\t<string>Input Type</string>
+\t\t\t\t<key>UUID</key>
+\t\t\t\t<string>${UUIDS.inputType}</string>
+\t\t\t\t<key>WFInput</key>
+\t\t\t\t<dict>
+\t\t\t\t\t<key>Value</key>
+\t\t\t\t\t<dict>
+\t\t\t\t\t\t<key>Type</key>
+\t\t\t\t\t\t<string>ExtensionInput</string>
+\t\t\t\t\t</dict>
+\t\t\t\t\t<key>WFSerializationType</key>
+\t\t\t\t\t<string>WFTextTokenAttachment</string>
+\t\t\t\t</dict>
+\t\t\t</dict>
+\t\t</dict>
+
+\t\t<!-- Action 2: If Input Type contains "Safari" (WFCondition 99 = contains) -->
+\t\t<dict>
+\t\t\t<key>WFWorkflowActionIdentifier</key>
+\t\t\t<string>is.workflow.actions.conditional</string>
+\t\t\t<key>WFWorkflowActionParameters</key>
+\t\t\t<dict>
+\t\t\t\t<key>GroupingIdentifier</key>
+\t\t\t\t<string>${UUIDS.typeIfGroup}</string>
+\t\t\t\t<key>WFCondition</key>
+\t\t\t\t<integer>99</integer>
+\t\t\t\t<key>WFConditionalActionString</key>
+\t\t\t\t<string>Safari</string>
+\t\t\t\t<key>WFControlFlowMode</key>
+\t\t\t\t<integer>0</integer>
+\t\t\t\t<key>WFInput</key>
+\t\t\t\t<dict>
+\t\t\t\t\t<key>Type</key>
+\t\t\t\t\t<string>Variable</string>
+\t\t\t\t\t<key>Variable</key>
+\t\t\t\t\t<dict>
+\t\t\t\t\t\t<key>Value</key>
+\t\t\t\t\t\t<dict>
+\t\t\t\t\t\t\t<key>OutputName</key>
+\t\t\t\t\t\t\t<string>Input Type</string>
+\t\t\t\t\t\t\t<key>OutputUUID</key>
+\t\t\t\t\t\t\t<string>${UUIDS.inputType}</string>
+\t\t\t\t\t\t\t<key>Type</key>
+\t\t\t\t\t\t\t<string>ActionOutput</string>
+\t\t\t\t\t\t</dict>
+\t\t\t\t\t\t<key>WFSerializationType</key>
+\t\t\t\t\t\t<string>WFTextTokenAttachment</string>
+\t\t\t\t\t</dict>
+\t\t\t\t</dict>
+\t\t\t</dict>
+\t\t</dict>
+
+\t\t<!-- Action 3 (Safari branch): Read Page URL -->
 \t\t<dict>
 \t\t\t<key>WFWorkflowActionIdentifier</key>
 \t\t\t<string>is.workflow.actions.properties.safariwebpage</string>
@@ -94,85 +154,95 @@ const plistXml = `<?xml version="1.0" encoding="UTF-8"?>
 \t\t\t</dict>
 \t\t</dict>
 
-\t\t<!-- Action 2: If Safari URL has any value, use it; otherwise extract URL from input -->
+\t\t<!-- Action 4 (Safari branch): Set BookmarkURL variable -->
 \t\t<dict>
 \t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.conditional</string>
+\t\t\t<string>is.workflow.actions.setvariable</string>
 \t\t\t<key>WFWorkflowActionParameters</key>
 \t\t\t<dict>
-\t\t\t\t<key>GroupingIdentifier</key>
-\t\t\t\t<string>${UUIDS.urlIfGroup}</string>
-\t\t\t\t<key>WFCondition</key>
-\t\t\t\t<integer>100</integer>
-\t\t\t\t<key>WFControlFlowMode</key>
-\t\t\t\t<integer>0</integer>
 \t\t\t\t<key>WFInput</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t<string>Variable</string>
-\t\t\t\t\t<key>Variable</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t<key>OutputName</key>
-\t\t\t\t\t\t\t<string>Safari URL</string>
-\t\t\t\t\t\t\t<key>OutputUUID</key>
-\t\t\t\t\t\t\t<string>${UUIDS.safariUrl}</string>
-\t\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t\t<string>ActionOutput</string>
-\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t\t<string>WFTextTokenAttachment</string>
-\t\t\t\t\t</dict>
-\t\t\t\t</dict>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 3: Pass through Safari URL -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.gettext</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>WFTextActionText</key>
 \t\t\t\t<dict>
 \t\t\t\t\t<key>Value</key>
 \t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>attachmentsByRange</key>
-\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t<key>{0, 1}</key>
-\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t<key>OutputName</key>
-\t\t\t\t\t\t\t\t<string>Safari URL</string>
-\t\t\t\t\t\t\t\t<key>OutputUUID</key>
-\t\t\t\t\t\t\t\t<string>${UUIDS.safariUrl}</string>
-\t\t\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t\t\t<string>ActionOutput</string>
-\t\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t</dict>
-\t\t\t\t\t\t<key>string</key>
-\t\t\t\t\t\t<string>&#xFFFC;</string>
+\t\t\t\t\t\t<key>OutputName</key>
+\t\t\t\t\t\t<string>Safari URL</string>
+\t\t\t\t\t\t<key>OutputUUID</key>
+\t\t\t\t\t\t<string>${UUIDS.safariUrl}</string>
+\t\t\t\t\t\t<key>Type</key>
+\t\t\t\t\t\t<string>ActionOutput</string>
 \t\t\t\t\t</dict>
 \t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t<string>WFTextTokenString</string>
+\t\t\t\t\t<string>WFTextTokenAttachment</string>
+\t\t\t\t</dict>
+\t\t\t\t<key>WFVariableName</key>
+\t\t\t\t<string>BookmarkURL</string>
+\t\t\t</dict>
+\t\t</dict>
+
+\t\t<!-- Action 5 (Safari branch): Read Highlighted Text (Page Selection) -->
+\t\t<dict>
+\t\t\t<key>WFWorkflowActionIdentifier</key>
+\t\t\t<string>is.workflow.actions.properties.safariwebpage</string>
+\t\t\t<key>WFWorkflowActionParameters</key>
+\t\t\t<dict>
+\t\t\t\t<key>CustomOutputName</key>
+\t\t\t\t<string>Safari Selection</string>
+\t\t\t\t<key>UUID</key>
+\t\t\t\t<string>${UUIDS.pageSelection}</string>
+\t\t\t\t<key>WFContentItemPropertyName</key>
+\t\t\t\t<string>Page Selection</string>
+\t\t\t\t<key>WFInput</key>
+\t\t\t\t<dict>
+\t\t\t\t\t<key>Value</key>
+\t\t\t\t\t<dict>
+\t\t\t\t\t\t<key>Type</key>
+\t\t\t\t\t\t<string>ExtensionInput</string>
+\t\t\t\t\t</dict>
+\t\t\t\t\t<key>WFSerializationType</key>
+\t\t\t\t\t<string>WFTextTokenAttachment</string>
 \t\t\t\t</dict>
 \t\t\t</dict>
 \t\t</dict>
 
-\t\t<!-- Action 4: Otherwise (non-Safari apps: Chrome, X, Messages, etc.) -->
+\t\t<!-- Action 6 (Safari branch): Set HighlightedText variable -->
+\t\t<dict>
+\t\t\t<key>WFWorkflowActionIdentifier</key>
+\t\t\t<string>is.workflow.actions.setvariable</string>
+\t\t\t<key>WFWorkflowActionParameters</key>
+\t\t\t<dict>
+\t\t\t\t<key>WFInput</key>
+\t\t\t\t<dict>
+\t\t\t\t\t<key>Value</key>
+\t\t\t\t\t<dict>
+\t\t\t\t\t\t<key>OutputName</key>
+\t\t\t\t\t\t<string>Safari Selection</string>
+\t\t\t\t\t\t<key>OutputUUID</key>
+\t\t\t\t\t\t<string>${UUIDS.pageSelection}</string>
+\t\t\t\t\t\t<key>Type</key>
+\t\t\t\t\t\t<string>ActionOutput</string>
+\t\t\t\t\t</dict>
+\t\t\t\t\t<key>WFSerializationType</key>
+\t\t\t\t\t<string>WFTextTokenAttachment</string>
+\t\t\t\t</dict>
+\t\t\t\t<key>WFVariableName</key>
+\t\t\t\t<string>HighlightedText</string>
+\t\t\t</dict>
+\t\t</dict>
+
+\t\t<!-- Action 7: Otherwise (non-Safari apps: Indigo, Chrome, X, Messages, etc.) -->
 \t\t<dict>
 \t\t\t<key>WFWorkflowActionIdentifier</key>
 \t\t\t<string>is.workflow.actions.conditional</string>
 \t\t\t<key>WFWorkflowActionParameters</key>
 \t\t\t<dict>
 \t\t\t\t<key>GroupingIdentifier</key>
-\t\t\t\t<string>${UUIDS.urlIfGroup}</string>
+\t\t\t\t<string>${UUIDS.typeIfGroup}</string>
 \t\t\t\t<key>WFControlFlowMode</key>
 \t\t\t\t<integer>1</integer>
 \t\t\t</dict>
 \t\t</dict>
 
-\t\t<!-- Action 5: Extract URL(s) from non-Safari Share Sheet input -->
+\t\t<!-- Action 8 (Non-Safari branch): Extract URL(s) from Share Sheet input -->
 \t\t<dict>
 \t\t\t<key>WFWorkflowActionIdentifier</key>
 \t\t\t<string>is.workflow.actions.detect.link</string>
@@ -203,7 +273,7 @@ const plistXml = `<?xml version="1.0" encoding="UTF-8"?>
 \t\t\t</dict>
 \t\t</dict>
 
-\t\t<!-- Action 6: Take the first detected URL -->
+\t\t<!-- Action 9 (Non-Safari branch): Take the first detected URL -->
 \t\t<dict>
 \t\t\t<key>WFWorkflowActionIdentifier</key>
 \t\t\t<string>is.workflow.actions.getitemfromlist</string>
@@ -232,24 +302,85 @@ const plistXml = `<?xml version="1.0" encoding="UTF-8"?>
 \t\t\t</dict>
 \t\t</dict>
 
-\t\t<!-- Action 7: End If -> outputs resolved Bookmark URL -->
+\t\t<!-- Action 10 (Non-Safari branch): Set BookmarkURL variable -->
+\t\t<dict>
+\t\t\t<key>WFWorkflowActionIdentifier</key>
+\t\t\t<string>is.workflow.actions.setvariable</string>
+\t\t\t<key>WFWorkflowActionParameters</key>
+\t\t\t<dict>
+\t\t\t\t<key>WFInput</key>
+\t\t\t\t<dict>
+\t\t\t\t\t<key>Value</key>
+\t\t\t\t\t<dict>
+\t\t\t\t\t\t<key>OutputName</key>
+\t\t\t\t\t\t<string>Fallback URL</string>
+\t\t\t\t\t\t<key>OutputUUID</key>
+\t\t\t\t\t\t<string>${UUIDS.fallbackUrl}</string>
+\t\t\t\t\t\t<key>Type</key>
+\t\t\t\t\t\t<string>ActionOutput</string>
+\t\t\t\t\t</dict>
+\t\t\t\t\t<key>WFSerializationType</key>
+\t\t\t\t\t<string>WFTextTokenAttachment</string>
+\t\t\t\t</dict>
+\t\t\t\t<key>WFVariableName</key>
+\t\t\t\t<string>BookmarkURL</string>
+\t\t\t</dict>
+\t\t</dict>
+
+\t\t<!-- Action 11 (Non-Safari branch): Empty text for HighlightedText -->
+\t\t<dict>
+\t\t\t<key>WFWorkflowActionIdentifier</key>
+\t\t\t<string>is.workflow.actions.gettext</string>
+\t\t\t<key>WFWorkflowActionParameters</key>
+\t\t\t<dict>
+\t\t\t\t<key>CustomOutputName</key>
+\t\t\t\t<string>Empty Selection</string>
+\t\t\t\t<key>UUID</key>
+\t\t\t\t<string>${UUIDS.emptySelection}</string>
+\t\t\t\t<key>WFTextActionText</key>
+\t\t\t\t<string></string>
+\t\t\t</dict>
+\t\t</dict>
+
+\t\t<!-- Action 12 (Non-Safari branch): Set HighlightedText variable to empty -->
+\t\t<dict>
+\t\t\t<key>WFWorkflowActionIdentifier</key>
+\t\t\t<string>is.workflow.actions.setvariable</string>
+\t\t\t<key>WFWorkflowActionParameters</key>
+\t\t\t<dict>
+\t\t\t\t<key>WFInput</key>
+\t\t\t\t<dict>
+\t\t\t\t\t<key>Value</key>
+\t\t\t\t\t<dict>
+\t\t\t\t\t\t<key>OutputName</key>
+\t\t\t\t\t\t<string>Empty Selection</string>
+\t\t\t\t\t\t<key>OutputUUID</key>
+\t\t\t\t\t\t<string>${UUIDS.emptySelection}</string>
+\t\t\t\t\t\t<key>Type</key>
+\t\t\t\t\t\t<string>ActionOutput</string>
+\t\t\t\t\t</dict>
+\t\t\t\t\t<key>WFSerializationType</key>
+\t\t\t\t\t<string>WFTextTokenAttachment</string>
+\t\t\t\t</dict>
+\t\t\t\t<key>WFVariableName</key>
+\t\t\t\t<string>HighlightedText</string>
+\t\t\t</dict>
+\t\t</dict>
+
+\t\t<!-- Action 13: End If -->
 \t\t<dict>
 \t\t\t<key>WFWorkflowActionIdentifier</key>
 \t\t\t<string>is.workflow.actions.conditional</string>
 \t\t\t<key>WFWorkflowActionParameters</key>
 \t\t\t<dict>
-\t\t\t\t<key>CustomOutputName</key>
-\t\t\t\t<string>Bookmark URL</string>
 \t\t\t\t<key>GroupingIdentifier</key>
-\t\t\t\t<string>${UUIDS.urlIfGroup}</string>
-\t\t\t\t<key>UUID</key>
-\t\t\t\t<string>${UUIDS.bookmarkUrl}</string>
+\t\t\t\t<string>${UUIDS.typeIfGroup}</string>
 \t\t\t\t<key>WFControlFlowMode</key>
 \t\t\t\t<integer>2</integer>
 \t\t\t</dict>
 \t\t</dict>
 
-\t\t<!-- Action 8: Extract Page Title from Share Sheet input -->
+\t\t<!-- Action 14: Extract Page Title from Share Sheet input -->
 \t\t<dict>
 \t\t\t<key>WFWorkflowActionIdentifier</key>
 \t\t\t<string>is.workflow.actions.getitemname</string>
@@ -259,31 +390,6 @@ const plistXml = `<?xml version="1.0" encoding="UTF-8"?>
 \t\t\t\t<string>Page Title</string>
 \t\t\t\t<key>UUID</key>
 \t\t\t\t<string>${UUIDS.pageTitle}</string>
-\t\t\t\t<key>WFInput</key>
-\t\t\t\t<dict>
-\t\t\t\t\t<key>Value</key>
-\t\t\t\t\t<dict>
-\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t<string>ExtensionInput</string>
-\t\t\t\t\t</dict>
-\t\t\t\t\t<key>WFSerializationType</key>
-\t\t\t\t\t<string>WFTextTokenAttachment</string>
-\t\t\t\t</dict>
-\t\t\t</dict>
-\t\t</dict>
-
-\t\t<!-- Action 9: Read Highlighted Text (Page Selection) if input is a Safari Web Page -->
-\t\t<dict>
-\t\t\t<key>WFWorkflowActionIdentifier</key>
-\t\t\t<string>is.workflow.actions.properties.safariwebpage</string>
-\t\t\t<key>WFWorkflowActionParameters</key>
-\t\t\t<dict>
-\t\t\t\t<key>CustomOutputName</key>
-\t\t\t\t<string>Highlighted Text</string>
-\t\t\t\t<key>UUID</key>
-\t\t\t\t<string>${UUIDS.pageSelection}</string>
-\t\t\t\t<key>WFContentItemPropertyName</key>
-\t\t\t\t<string>Page Selection</string>
 \t\t\t\t<key>WFInput</key>
 \t\t\t\t<dict>
 \t\t\t\t\t<key>Value</key>
@@ -409,12 +515,10 @@ const plistXml = `<?xml version="1.0" encoding="UTF-8"?>
 \t\t\t\t\t\t\t\t\t\t<dict>
 \t\t\t\t\t\t\t\t\t\t\t<key>{0, 1}</key>
 \t\t\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t\t\t<key>OutputName</key>
-\t\t\t\t\t\t\t\t\t\t\t\t<string>Bookmark URL</string>
-\t\t\t\t\t\t\t\t\t\t\t\t<key>OutputUUID</key>
-\t\t\t\t\t\t\t\t\t\t\t\t<string>${UUIDS.bookmarkUrl}</string>
 \t\t\t\t\t\t\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t\t\t\t\t\t\t<string>ActionOutput</string>
+\t\t\t\t\t\t\t\t\t\t\t\t<string>Variable</string>
+\t\t\t\t\t\t\t\t\t\t\t\t<key>VariableName</key>
+\t\t\t\t\t\t\t\t\t\t\t\t<string>BookmarkURL</string>
 \t\t\t\t\t\t\t\t\t\t\t</dict>
 \t\t\t\t\t\t\t\t\t\t</dict>
 \t\t\t\t\t\t\t\t\t\t<key>string</key>
@@ -481,12 +585,10 @@ const plistXml = `<?xml version="1.0" encoding="UTF-8"?>
 \t\t\t\t\t\t\t\t\t\t<dict>
 \t\t\t\t\t\t\t\t\t\t\t<key>{0, 1}</key>
 \t\t\t\t\t\t\t\t\t\t\t<dict>
-\t\t\t\t\t\t\t\t\t\t\t\t<key>OutputName</key>
-\t\t\t\t\t\t\t\t\t\t\t\t<string>Highlighted Text</string>
-\t\t\t\t\t\t\t\t\t\t\t\t<key>OutputUUID</key>
-\t\t\t\t\t\t\t\t\t\t\t\t<string>${UUIDS.pageSelection}</string>
 \t\t\t\t\t\t\t\t\t\t\t\t<key>Type</key>
-\t\t\t\t\t\t\t\t\t\t\t\t<string>ActionOutput</string>
+\t\t\t\t\t\t\t\t\t\t\t\t<string>Variable</string>
+\t\t\t\t\t\t\t\t\t\t\t\t<key>VariableName</key>
+\t\t\t\t\t\t\t\t\t\t\t\t<string>HighlightedText</string>
 \t\t\t\t\t\t\t\t\t\t\t</dict>
 \t\t\t\t\t\t\t\t\t\t</dict>
 \t\t\t\t\t\t\t\t\t\t<key>string</key>

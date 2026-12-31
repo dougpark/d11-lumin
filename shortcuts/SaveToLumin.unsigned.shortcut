@@ -19,7 +19,66 @@
 			</dict>
 		</dict>
 
-		<!-- Action 1: Read Page URL if input is a Safari Web Page -->
+		<!-- Action 1: Detect the Share Sheet input type ("Safari web page", "URL", "Text", etc.) -->
+		<dict>
+			<key>WFWorkflowActionIdentifier</key>
+			<string>is.workflow.actions.getitemtype</string>
+			<key>WFWorkflowActionParameters</key>
+			<dict>
+				<key>CustomOutputName</key>
+				<string>Input Type</string>
+				<key>UUID</key>
+				<string>11111111-1111-4111-8111-111111111102</string>
+				<key>WFInput</key>
+				<dict>
+					<key>Value</key>
+					<dict>
+						<key>Type</key>
+						<string>ExtensionInput</string>
+					</dict>
+					<key>WFSerializationType</key>
+					<string>WFTextTokenAttachment</string>
+				</dict>
+			</dict>
+		</dict>
+
+		<!-- Action 2: If Input Type contains "Safari" (WFCondition 99 = contains) -->
+		<dict>
+			<key>WFWorkflowActionIdentifier</key>
+			<string>is.workflow.actions.conditional</string>
+			<key>WFWorkflowActionParameters</key>
+			<dict>
+				<key>GroupingIdentifier</key>
+				<string>11111111-1111-4111-8111-111111111103</string>
+				<key>WFCondition</key>
+				<integer>99</integer>
+				<key>WFConditionalActionString</key>
+				<string>Safari</string>
+				<key>WFControlFlowMode</key>
+				<integer>0</integer>
+				<key>WFInput</key>
+				<dict>
+					<key>Type</key>
+					<string>Variable</string>
+					<key>Variable</key>
+					<dict>
+						<key>Value</key>
+						<dict>
+							<key>OutputName</key>
+							<string>Input Type</string>
+							<key>OutputUUID</key>
+							<string>11111111-1111-4111-8111-111111111102</string>
+							<key>Type</key>
+							<string>ActionOutput</string>
+						</dict>
+						<key>WFSerializationType</key>
+						<string>WFTextTokenAttachment</string>
+					</dict>
+				</dict>
+			</dict>
+		</dict>
+
+		<!-- Action 3 (Safari branch): Read Page URL -->
 		<dict>
 			<key>WFWorkflowActionIdentifier</key>
 			<string>is.workflow.actions.properties.safariwebpage</string>
@@ -28,7 +87,7 @@
 				<key>CustomOutputName</key>
 				<string>Safari URL</string>
 				<key>UUID</key>
-				<string>11111111-1111-4111-8111-111111111102</string>
+				<string>11111111-1111-4111-8111-111111111104</string>
 				<key>WFContentItemPropertyName</key>
 				<string>Page URL</string>
 				<key>WFInput</key>
@@ -44,72 +103,82 @@
 			</dict>
 		</dict>
 
-		<!-- Action 2: If Safari URL has any value, use it; otherwise extract URL from input -->
+		<!-- Action 4 (Safari branch): Set BookmarkURL variable -->
 		<dict>
 			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.conditional</string>
+			<string>is.workflow.actions.setvariable</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
-				<key>GroupingIdentifier</key>
-				<string>11111111-1111-4111-8111-111111111103</string>
-				<key>WFCondition</key>
-				<integer>100</integer>
-				<key>WFControlFlowMode</key>
-				<integer>0</integer>
 				<key>WFInput</key>
-				<dict>
-					<key>Type</key>
-					<string>Variable</string>
-					<key>Variable</key>
-					<dict>
-						<key>Value</key>
-						<dict>
-							<key>OutputName</key>
-							<string>Safari URL</string>
-							<key>OutputUUID</key>
-							<string>11111111-1111-4111-8111-111111111102</string>
-							<key>Type</key>
-							<string>ActionOutput</string>
-						</dict>
-						<key>WFSerializationType</key>
-						<string>WFTextTokenAttachment</string>
-					</dict>
-				</dict>
-			</dict>
-		</dict>
-
-		<!-- Action 3: Pass through Safari URL -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.gettext</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>WFTextActionText</key>
 				<dict>
 					<key>Value</key>
 					<dict>
-						<key>attachmentsByRange</key>
-						<dict>
-							<key>{0, 1}</key>
-							<dict>
-								<key>OutputName</key>
-								<string>Safari URL</string>
-								<key>OutputUUID</key>
-								<string>11111111-1111-4111-8111-111111111102</string>
-								<key>Type</key>
-								<string>ActionOutput</string>
-							</dict>
-						</dict>
-						<key>string</key>
-						<string>&#xFFFC;</string>
+						<key>OutputName</key>
+						<string>Safari URL</string>
+						<key>OutputUUID</key>
+						<string>11111111-1111-4111-8111-111111111104</string>
+						<key>Type</key>
+						<string>ActionOutput</string>
 					</dict>
 					<key>WFSerializationType</key>
-					<string>WFTextTokenString</string>
+					<string>WFTextTokenAttachment</string>
+				</dict>
+				<key>WFVariableName</key>
+				<string>BookmarkURL</string>
+			</dict>
+		</dict>
+
+		<!-- Action 5 (Safari branch): Read Highlighted Text (Page Selection) -->
+		<dict>
+			<key>WFWorkflowActionIdentifier</key>
+			<string>is.workflow.actions.properties.safariwebpage</string>
+			<key>WFWorkflowActionParameters</key>
+			<dict>
+				<key>CustomOutputName</key>
+				<string>Safari Selection</string>
+				<key>UUID</key>
+				<string>11111111-1111-4111-8111-111111111105</string>
+				<key>WFContentItemPropertyName</key>
+				<string>Page Selection</string>
+				<key>WFInput</key>
+				<dict>
+					<key>Value</key>
+					<dict>
+						<key>Type</key>
+						<string>ExtensionInput</string>
+					</dict>
+					<key>WFSerializationType</key>
+					<string>WFTextTokenAttachment</string>
 				</dict>
 			</dict>
 		</dict>
 
-		<!-- Action 4: Otherwise (non-Safari apps: Chrome, X, Messages, etc.) -->
+		<!-- Action 6 (Safari branch): Set HighlightedText variable -->
+		<dict>
+			<key>WFWorkflowActionIdentifier</key>
+			<string>is.workflow.actions.setvariable</string>
+			<key>WFWorkflowActionParameters</key>
+			<dict>
+				<key>WFInput</key>
+				<dict>
+					<key>Value</key>
+					<dict>
+						<key>OutputName</key>
+						<string>Safari Selection</string>
+						<key>OutputUUID</key>
+						<string>11111111-1111-4111-8111-111111111105</string>
+						<key>Type</key>
+						<string>ActionOutput</string>
+					</dict>
+					<key>WFSerializationType</key>
+					<string>WFTextTokenAttachment</string>
+				</dict>
+				<key>WFVariableName</key>
+				<string>HighlightedText</string>
+			</dict>
+		</dict>
+
+		<!-- Action 7: Otherwise (non-Safari apps: Indigo, Chrome, X, Messages, etc.) -->
 		<dict>
 			<key>WFWorkflowActionIdentifier</key>
 			<string>is.workflow.actions.conditional</string>
@@ -122,7 +191,7 @@
 			</dict>
 		</dict>
 
-		<!-- Action 5: Extract URL(s) from non-Safari Share Sheet input -->
+		<!-- Action 8 (Non-Safari branch): Extract URL(s) from Share Sheet input -->
 		<dict>
 			<key>WFWorkflowActionIdentifier</key>
 			<string>is.workflow.actions.detect.link</string>
@@ -131,7 +200,7 @@
 				<key>CustomOutputName</key>
 				<string>Detected URLs</string>
 				<key>UUID</key>
-				<string>11111111-1111-4111-8111-111111111104</string>
+				<string>11111111-1111-4111-8111-111111111106</string>
 				<key>WFInput</key>
 				<dict>
 					<key>Value</key>
@@ -153,7 +222,7 @@
 			</dict>
 		</dict>
 
-		<!-- Action 6: Take the first detected URL -->
+		<!-- Action 9 (Non-Safari branch): Take the first detected URL -->
 		<dict>
 			<key>WFWorkflowActionIdentifier</key>
 			<string>is.workflow.actions.getitemfromlist</string>
@@ -162,7 +231,7 @@
 				<key>CustomOutputName</key>
 				<string>Fallback URL</string>
 				<key>UUID</key>
-				<string>11111111-1111-4111-8111-111111111105</string>
+				<string>11111111-1111-4111-8111-111111111107</string>
 				<key>WFInput</key>
 				<dict>
 					<key>Value</key>
@@ -170,7 +239,7 @@
 						<key>OutputName</key>
 						<string>Detected URLs</string>
 						<key>OutputUUID</key>
-						<string>11111111-1111-4111-8111-111111111104</string>
+						<string>11111111-1111-4111-8111-111111111106</string>
 						<key>Type</key>
 						<string>ActionOutput</string>
 					</dict>
@@ -182,24 +251,85 @@
 			</dict>
 		</dict>
 
-		<!-- Action 7: End If -> outputs resolved Bookmark URL -->
+		<!-- Action 10 (Non-Safari branch): Set BookmarkURL variable -->
+		<dict>
+			<key>WFWorkflowActionIdentifier</key>
+			<string>is.workflow.actions.setvariable</string>
+			<key>WFWorkflowActionParameters</key>
+			<dict>
+				<key>WFInput</key>
+				<dict>
+					<key>Value</key>
+					<dict>
+						<key>OutputName</key>
+						<string>Fallback URL</string>
+						<key>OutputUUID</key>
+						<string>11111111-1111-4111-8111-111111111107</string>
+						<key>Type</key>
+						<string>ActionOutput</string>
+					</dict>
+					<key>WFSerializationType</key>
+					<string>WFTextTokenAttachment</string>
+				</dict>
+				<key>WFVariableName</key>
+				<string>BookmarkURL</string>
+			</dict>
+		</dict>
+
+		<!-- Action 11 (Non-Safari branch): Empty text for HighlightedText -->
+		<dict>
+			<key>WFWorkflowActionIdentifier</key>
+			<string>is.workflow.actions.gettext</string>
+			<key>WFWorkflowActionParameters</key>
+			<dict>
+				<key>CustomOutputName</key>
+				<string>Empty Selection</string>
+				<key>UUID</key>
+				<string>11111111-1111-4111-8111-111111111108</string>
+				<key>WFTextActionText</key>
+				<string></string>
+			</dict>
+		</dict>
+
+		<!-- Action 12 (Non-Safari branch): Set HighlightedText variable to empty -->
+		<dict>
+			<key>WFWorkflowActionIdentifier</key>
+			<string>is.workflow.actions.setvariable</string>
+			<key>WFWorkflowActionParameters</key>
+			<dict>
+				<key>WFInput</key>
+				<dict>
+					<key>Value</key>
+					<dict>
+						<key>OutputName</key>
+						<string>Empty Selection</string>
+						<key>OutputUUID</key>
+						<string>11111111-1111-4111-8111-111111111108</string>
+						<key>Type</key>
+						<string>ActionOutput</string>
+					</dict>
+					<key>WFSerializationType</key>
+					<string>WFTextTokenAttachment</string>
+				</dict>
+				<key>WFVariableName</key>
+				<string>HighlightedText</string>
+			</dict>
+		</dict>
+
+		<!-- Action 13: End If -->
 		<dict>
 			<key>WFWorkflowActionIdentifier</key>
 			<string>is.workflow.actions.conditional</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
-				<key>CustomOutputName</key>
-				<string>Bookmark URL</string>
 				<key>GroupingIdentifier</key>
 				<string>11111111-1111-4111-8111-111111111103</string>
-				<key>UUID</key>
-				<string>11111111-1111-4111-8111-111111111106</string>
 				<key>WFControlFlowMode</key>
 				<integer>2</integer>
 			</dict>
 		</dict>
 
-		<!-- Action 8: Extract Page Title from Share Sheet input -->
+		<!-- Action 14: Extract Page Title from Share Sheet input -->
 		<dict>
 			<key>WFWorkflowActionIdentifier</key>
 			<string>is.workflow.actions.getitemname</string>
@@ -208,32 +338,7 @@
 				<key>CustomOutputName</key>
 				<string>Page Title</string>
 				<key>UUID</key>
-				<string>11111111-1111-4111-8111-111111111107</string>
-				<key>WFInput</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>Type</key>
-						<string>ExtensionInput</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
-				</dict>
-			</dict>
-		</dict>
-
-		<!-- Action 9: Read Highlighted Text (Page Selection) if input is a Safari Web Page -->
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.properties.safariwebpage</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>CustomOutputName</key>
-				<string>Highlighted Text</string>
-				<key>UUID</key>
-				<string>11111111-1111-4111-8111-111111111108</string>
-				<key>WFContentItemPropertyName</key>
-				<string>Page Selection</string>
+				<string>11111111-1111-4111-8111-111111111109</string>
 				<key>WFInput</key>
 				<dict>
 					<key>Value</key>
@@ -256,7 +361,7 @@
 				<key>CustomOutputName</key>
 				<string>API Response</string>
 				<key>UUID</key>
-				<string>11111111-1111-4111-8111-111111111109</string>
+				<string>11111111-1111-4111-8111-111111111110</string>
 				<key>WFHTTPBodyType</key>
 				<string>JSON</string>
 				<key>WFHTTPHeaders</key>
@@ -359,12 +464,10 @@
 										<dict>
 											<key>{0, 1}</key>
 											<dict>
-												<key>OutputName</key>
-												<string>Bookmark URL</string>
-												<key>OutputUUID</key>
-												<string>11111111-1111-4111-8111-111111111106</string>
 												<key>Type</key>
-												<string>ActionOutput</string>
+												<string>Variable</string>
+												<key>VariableName</key>
+												<string>BookmarkURL</string>
 											</dict>
 										</dict>
 										<key>string</key>
@@ -398,7 +501,7 @@
 												<key>OutputName</key>
 												<string>Page Title</string>
 												<key>OutputUUID</key>
-												<string>11111111-1111-4111-8111-111111111107</string>
+												<string>11111111-1111-4111-8111-111111111109</string>
 												<key>Type</key>
 												<string>ActionOutput</string>
 											</dict>
@@ -431,12 +534,10 @@
 										<dict>
 											<key>{0, 1}</key>
 											<dict>
-												<key>OutputName</key>
-												<string>Highlighted Text</string>
-												<key>OutputUUID</key>
-												<string>11111111-1111-4111-8111-111111111108</string>
 												<key>Type</key>
-												<string>ActionOutput</string>
+												<string>Variable</string>
+												<key>VariableName</key>
+												<string>HighlightedText</string>
 											</dict>
 										</dict>
 										<key>string</key>
@@ -465,7 +566,7 @@
 				<key>CustomOutputName</key>
 				<string>API Error</string>
 				<key>UUID</key>
-				<string>11111111-1111-4111-8111-111111111110</string>
+				<string>11111111-1111-4111-8111-111111111111</string>
 				<key>WFDictionaryKey</key>
 				<string>error</string>
 				<key>WFInput</key>
@@ -475,7 +576,7 @@
 						<key>OutputName</key>
 						<string>API Response</string>
 						<key>OutputUUID</key>
-						<string>11111111-1111-4111-8111-111111111109</string>
+						<string>11111111-1111-4111-8111-111111111110</string>
 						<key>Type</key>
 						<string>ActionOutput</string>
 					</dict>
@@ -492,7 +593,7 @@
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>GroupingIdentifier</key>
-				<string>11111111-1111-4111-8111-111111111111</string>
+				<string>11111111-1111-4111-8111-111111111112</string>
 				<key>WFCondition</key>
 				<integer>100</integer>
 				<key>WFControlFlowMode</key>
@@ -508,7 +609,7 @@
 							<key>OutputName</key>
 							<string>API Error</string>
 							<key>OutputUUID</key>
-							<string>11111111-1111-4111-8111-111111111110</string>
+							<string>11111111-1111-4111-8111-111111111111</string>
 							<key>Type</key>
 							<string>ActionOutput</string>
 						</dict>
@@ -536,7 +637,7 @@
 								<key>OutputName</key>
 								<string>API Error</string>
 								<key>OutputUUID</key>
-								<string>11111111-1111-4111-8111-111111111110</string>
+								<string>11111111-1111-4111-8111-111111111111</string>
 								<key>Type</key>
 								<string>ActionOutput</string>
 							</dict>
@@ -559,7 +660,7 @@
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>GroupingIdentifier</key>
-				<string>11111111-1111-4111-8111-111111111111</string>
+				<string>11111111-1111-4111-8111-111111111112</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 			</dict>
@@ -582,7 +683,7 @@
 								<key>OutputName</key>
 								<string>Page Title</string>
 								<key>OutputUUID</key>
-								<string>11111111-1111-4111-8111-111111111107</string>
+								<string>11111111-1111-4111-8111-111111111109</string>
 								<key>Type</key>
 								<string>ActionOutput</string>
 							</dict>
@@ -605,7 +706,7 @@
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>GroupingIdentifier</key>
-				<string>11111111-1111-4111-8111-111111111111</string>
+				<string>11111111-1111-4111-8111-111111111112</string>
 				<key>WFControlFlowMode</key>
 				<integer>2</integer>
 			</dict>
