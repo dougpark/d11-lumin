@@ -12,8 +12,8 @@ type Bookmark = {
     title: string | null
     short_description: string | null
     favicon_url: string | null
-    is_public: number
-    is_archived: number
+    is_public: boolean
+    is_archived: boolean
     hit_count: number
     last_accessed: string | null
     tag_list: string[]
@@ -289,10 +289,10 @@ function renderBookmarks(): void {
             : `<span class="hidden sm:flex w-5 h-5 rounded-[4px] bg-blue-50 text-g-blue items-center justify-center flex-shrink-0 mt-0.5 text-[10px] font-bold">L</span>`
 
         const badges: string[] = []
-        badges.push(b.is_public === 1
+        badges.push(b.is_public
             ? '<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-100">Public</span>'
             : '<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-gray-100 text-g-gray border border-g-border">Private</span>')
-        if (b.is_archived === 1) {
+        if (b.is_archived) {
             badges.push('<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100">Archived</span>')
         }
         if (b.ai_processed_at) {
@@ -336,11 +336,11 @@ function renderBookmarks(): void {
                                 <button type="button" data-edit-bm="${b.id}"
                                     class="px-2 py-1 rounded-full border border-g-border text-g-gray hover:border-g-blue hover:text-g-blue transition-colors">Edit</button>
                                 <button type="button" data-toggle-pub="${b.id}"
-                                    class="px-2 py-1 rounded-full border border-g-border text-g-gray hover:border-g-blue hover:text-g-blue transition-colors">${b.is_public === 1 ? 'Make Private' : 'Make Public'}</button>
+                                    class="px-2 py-1 rounded-full border border-g-border text-g-gray hover:border-g-blue hover:text-g-blue transition-colors">${b.is_public ? 'Make Private' : 'Make Public'}</button>
                                 ${isAdmin && !isBlogged ? `<button type="button" data-send-blog="${b.id}"
                                     class="px-2 py-1 rounded-full border border-purple-200 text-purple-700 hover:bg-purple-50 transition-colors">→ Blog</button>` : ''}
                                 <button type="button" data-toggle-arch="${b.id}"
-                                    class="px-2 py-1 rounded-full border border-g-border text-g-gray hover:border-amber-400 hover:text-amber-700 transition-colors">${b.is_archived === 1 ? 'Unarchive' : 'Archive'}</button>
+                                    class="px-2 py-1 rounded-full border border-g-border text-g-gray hover:border-amber-400 hover:text-amber-700 transition-colors">${b.is_archived ? 'Unarchive' : 'Archive'}</button>
                                 <button type="button" data-delete-bm="${b.id}"
                                     class="px-2 py-1 rounded-full border border-red-200 text-red-500 hover:bg-red-50 transition-colors">Delete</button>
                             </div>
@@ -468,7 +468,7 @@ function openEditModal(b: Bookmark): void {
     state.modalTags = Array.isArray(b.tag_list) ? [...b.tag_list] : []
     state.modalAiTags = Array.isArray(b.ai_tags) ? [...b.ai_tags] : []
     state.modalAiSummary = b.ai_summary || null
-    state.modalIsPublic = b.is_public === 1
+    state.modalIsPublic = Boolean(b.is_public)
     state.modalSelectedText = ''
 
     el('#bm-modal-title').textContent = 'Edit Bookmark'
@@ -618,9 +618,9 @@ function openActionSheet(b: Bookmark): void {
     const items: Array<{ action: string; label: string; value?: string; danger?: boolean }> = [
         { action: 'copy', label: `Copy short link (d11.me/go/${b.slug})`, value: fullShortLink },
         { action: 'edit', label: 'Edit bookmark' },
-        { action: 'pub', label: b.is_public === 1 ? 'Make Private' : 'Make Public' },
+        { action: 'pub', label: b.is_public ? 'Make Private' : 'Make Public' },
         ...(isAdmin && !isBlogged ? [{ action: 'blog', label: 'Send to Blog draft' }] : []),
-        { action: 'arch', label: b.is_archived === 1 ? 'Unarchive' : 'Archive' },
+        { action: 'arch', label: b.is_archived ? 'Unarchive' : 'Archive' },
         { action: 'del', label: 'Delete bookmark', danger: true },
     ]
 
@@ -639,16 +639,16 @@ function closeActionSheet(): void {
 // ── Bookmark Mutations ────────────────────────────────────────────────────────
 
 async function togglePublic(b: Bookmark): Promise<void> {
-    const res = await api('PATCH', `/api/bookmarks/${b.id}`, { is_public: b.is_public !== 1 })
+    const res = await api('PATCH', `/api/bookmarks/${b.id}`, { is_public: !b.is_public })
     if (!res.ok) { toast(await apiError(res), 'error'); return }
-    toast(b.is_public === 1 ? 'Marked private' : 'Marked public')
+    toast(b.is_public ? 'Marked private' : 'Marked public')
     await loadBookmarks(state.meta.page)
 }
 
 async function toggleArchive(b: Bookmark): Promise<void> {
-    const res = await api('PATCH', `/api/bookmarks/${b.id}`, { is_archived: b.is_archived !== 1 })
+    const res = await api('PATCH', `/api/bookmarks/${b.id}`, { is_archived: !b.is_archived })
     if (!res.ok) { toast(await apiError(res), 'error'); return }
-    toast(b.is_archived === 1 ? 'Restored' : 'Archived')
+    toast(b.is_archived ? 'Restored' : 'Archived')
     await loadBookmarks(state.meta.page)
 }
 
@@ -955,19 +955,30 @@ function bindEvents(): void {
 
     const addModalTag = () => {
         const inp = el<HTMLInputElement>('#m-tag-input')
-        const raw = inp.value.trim().toLowerCase().replace(/^#/, '')
-        if (raw && !state.modalTags.includes(raw)) {
-            state.modalTags.push(raw)
-            renderModalTags()
+        const parts = inp.value
+            .split(/[\s,]+/)
+            .map((t) => t.trim().toLowerCase().replace(/^#/, ''))
+            .filter(Boolean)
+        let added = false
+        for (const raw of parts) {
+            if (!state.modalTags.includes(raw)) {
+                state.modalTags.push(raw)
+                added = true
+            }
         }
+        if (added) renderModalTags()
         inp.value = ''
     }
     el('#btn-add-tag').addEventListener('click', addModalTag)
     el<HTMLInputElement>('#m-tag-input').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ',') {
+        if (e.key === 'Enter' || e.key === ',' || e.key === ' ') {
             e.preventDefault()
             addModalTag()
         }
+    })
+    el<HTMLInputElement>('#m-tag-input').addEventListener('input', (e) => {
+        const val = (e.target as HTMLInputElement).value
+        if (/[\s,]$/.test(val)) addModalTag()
     })
     el('#m-tags-chips').addEventListener('click', (e) => {
         const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-m-rem-tag]')
