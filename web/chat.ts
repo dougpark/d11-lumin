@@ -64,8 +64,10 @@ const state = {
     stickToBottom: true,
     newMessageCount: 0,
     openReplyId: null as number | null,
+    activeMsgId: null as number | null,
     replyDrafts: {} as Record<number, string>,
     aiProcessing: false,
+    mobileSearchOpen: false,
     channelsCollapsed: localStorage.getItem('lumin_chat_channels_collapsed') === '1',
 }
 
@@ -106,16 +108,42 @@ function formatTime(iso: string): string {
     return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
-function formatDateLabel(iso: string): string {
+function formatDateKey(iso: string): string {
     const d = new Date(iso)
     if (Number.isNaN(d.getTime())) return ''
-    return d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })
+    return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+}
+
+function formatDividerTimestamp(iso: string): string {
+    const d = new Date(iso)
+    if (Number.isNaN(d.getTime())) return ''
+    const now = new Date()
+    const timeStr = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+
+    const todayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`
+    const yesterday = new Date(now)
+    yesterday.setDate(now.getDate() - 1)
+    const yesterdayKey = `${yesterday.getFullYear()}-${yesterday.getMonth()}-${yesterday.getDate()}`
+    const msgKey = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+
+    if (msgKey === todayKey) return `Today ${timeStr}`
+    if (msgKey === yesterdayKey) return `Yesterday ${timeStr}`
+    if (d.getFullYear() === now.getFullYear()) {
+        return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} · ${timeStr}`
+    }
+    return `${d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })} · ${timeStr}`
 }
 
 function formatShortDateTime(iso: string): string {
     const d = new Date(iso)
     if (Number.isNaN(d.getTime())) return ''
     return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+function syncSendButton(): void {
+    const input = el<HTMLTextAreaElement>('#message-input')
+    const btn = el<HTMLButtonElement>('#btn-send')
+    btn.disabled = input.value.trim().length === 0
 }
 
 function syncUrlState(): void {
@@ -176,13 +204,15 @@ function renderChannelHeader(): void {
 }
 
 function applySortPills(): void {
+    const showSort = Boolean(state.q) || state.sort !== 'date'
+    el<HTMLElement>('#sort-pills').classList.toggle('hidden', !showSort)
     el<HTMLButtonElement>('#sort-relevance-btn').classList.toggle('hidden', !state.q)
     document.querySelectorAll<HTMLButtonElement>('.sort-btn').forEach((btn) => {
         const active = btn.dataset.sort === state.sort
         btn.className = 'sort-btn text-[11px] font-medium px-2.5 py-1 rounded-full border transition-colors ' + (
             active
-                ? 'border-g-blue text-g-blue bg-blue-50/70'
-                : 'border-g-border text-g-gray bg-white hover:border-g-blue'
+                ? 'border-[#007AFF] text-[#007AFF] bg-blue-50/70'
+                : 'border-g-border text-g-gray bg-white hover:border-[#007AFF]'
         )
     })
 }
@@ -199,21 +229,34 @@ function updateNewMessagesBadge(): void {
 
 // ── Rendering: Messages ───────────────────────────────────────────────────────
 
-function renderVotePills(msg: ChatMessage): string {
+function renderTapbacks(msg: ChatMessage, isOwn: boolean): string {
     const parts: string[] = []
     if (msg.upvotes > 0) {
         parts.push(
-            `<button type="button" class="vote-count inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-[#F8F9FA] border border-g-border text-g-gray hover:border-g-blue"
-                data-vote-type="up" data-voters="${escHtml(JSON.stringify(msg.upvoters || []))}">👍 ${msg.upvotes}</button>`,
+            `<button type="button" class="vote-count inline-flex items-center gap-0.5 text-[11px] leading-none font-medium px-1.5 py-0.5 rounded-full bg-white border border-g-border/90 text-g-black shadow-xs ring-2 ring-white hover:border-[#007AFF] transition-colors"
+                data-vote-type="up" data-voters="${escHtml(JSON.stringify(msg.upvoters || []))}">👍${msg.upvotes > 1 ? `<span>${msg.upvotes}</span>` : ''}</button>`,
         )
     }
     if (msg.downvotes > 0) {
         parts.push(
-            `<button type="button" class="vote-count inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-[#F8F9FA] border border-g-border text-g-gray hover:border-g-blue"
-                data-vote-type="down" data-voters="${escHtml(JSON.stringify(msg.downvoters || []))}">👎 ${msg.downvotes}</button>`,
+            `<button type="button" class="vote-count inline-flex items-center gap-0.5 text-[11px] leading-none font-medium px-1.5 py-0.5 rounded-full bg-white border border-g-border/90 text-g-black shadow-xs ring-2 ring-white hover:border-[#007AFF] transition-colors"
+                data-vote-type="down" data-voters="${escHtml(JSON.stringify(msg.downvoters || []))}">👎${msg.downvotes > 1 ? `<span>${msg.downvotes}</span>` : ''}</button>`,
         )
     }
-    return parts.join('')
+    if (!parts.length) return ''
+    return `<div class="absolute -top-2.5 ${isOwn ? '-left-1.5' : '-right-1.5'} z-10 flex items-center gap-0.5">${parts.join('')}</div>`
+}
+
+function renderActionButtons(msg: ChatMessage, isAdmin: boolean, includeReply: boolean): string {
+    return `
+        <button type="button" data-vote="1" data-id="${msg.id}" title="Upvote"
+            class="w-6 h-6 rounded-full inline-flex items-center justify-center transition-colors ${msg.user_vote === 1 ? 'bg-blue-100 text-[#007AFF]' : 'text-g-gray hover:bg-gray-100'}">👍</button>
+        <button type="button" data-vote="-1" data-id="${msg.id}" title="Downvote"
+            class="w-6 h-6 rounded-full inline-flex items-center justify-center transition-colors ${msg.user_vote === -1 ? 'bg-blue-100 text-[#007AFF]' : 'text-g-gray hover:bg-gray-100'}">👎</button>
+        ${includeReply ? `<button type="button" data-reply-open="${msg.id}" title="Reply"
+            class="px-2 py-0.5 rounded-full text-g-gray hover:text-[#007AFF] hover:bg-blue-50 transition-colors">Reply</button>` : ''}
+        ${isAdmin ? `<button type="button" data-mod-id="${msg.id}" data-hidden="${msg.is_hidden}"
+            class="px-1.5 py-0.5 rounded-full text-red-500 hover:bg-red-50 transition-colors">${msg.is_hidden === 1 ? 'Unhide' : 'Hide'}</button>` : ''}`
 }
 
 function renderReply(reply: ChatMessage): string {
@@ -222,32 +265,55 @@ function renderReply(reply: ChatMessage): string {
     const color = isAi ? '#7E22CE' : avatarColor(reply.user_slug_prefix || 'u')
     const isAdmin = state.user?.is_admin === 1
     const isPersisted = typeof reply.id === 'number'
+    const hasTapbacks = reply.upvotes > 0 || reply.downvotes > 0
+    const isActive = isPersisted && state.activeMsgId === reply.id
+    const actionBtns = isPersisted ? renderActionButtons(reply, isAdmin, false) : ''
 
     return `
-        <div class="group/reply mt-1.5 ml-2 pl-3 border-l-2 ${isAi ? 'border-purple-200' : 'border-g-border/80'}">
-            <div class="${isAi ? 'bg-[#F6F0FF] border border-[#E9D5FF]' : 'bg-[#F8F9FA] border border-g-border/60'} rounded-[14px] px-3.5 py-2">
-                <div class="flex items-center gap-2 mb-0.5">
-                    <span class="w-5 h-5 rounded-full text-white text-[10px] font-semibold inline-flex items-center justify-center flex-shrink-0"
-                        style="background-color:${color}">${escHtml(initials)}</span>
-                    <span class="text-xs font-semibold text-g-black">${escHtml(reply.user_full_name || reply.user_slug_prefix)}</span>
-                    ${isAi ? '<span class="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-purple-100/80 text-purple-700">AI</span>' : ''}
-                    <span class="text-[11px] text-g-gray/80">${escHtml(formatShortDateTime(reply.created_at))}</span>
+        <div class="group/reply ${hasTapbacks ? 'mt-3.5' : 'mt-1.5'} pl-2.5 border-l-2 ${isAi ? 'border-purple-200' : 'border-g-border/70'}">
+            <div class="relative inline-block max-w-full">
+                <div ${isPersisted ? `data-bubble-id="${reply.id}"` : ''} title="${escHtml(formatShortDateTime(reply.created_at))}"
+                    class="relative min-w-0 max-w-full ${isAi ? 'chat-bubble-ai' : 'bg-[#F2F2F7] text-g-black'} chat-bubble-tail px-3.5 py-2 cursor-pointer md:cursor-auto">
+                    ${renderTapbacks(reply, false)}
+                    <div class="flex items-center gap-1.5 mb-0.5">
+                        <span class="w-4 h-4 rounded-full text-white text-[9px] font-semibold inline-flex items-center justify-center flex-shrink-0"
+                            style="background-color:${color}">${escHtml(initials)}</span>
+                        <span class="text-[11px] font-semibold text-g-black/85">${escHtml(reply.user_full_name || reply.user_slug_prefix)}</span>
+                        ${isAi ? '<span class="text-[9px] font-semibold px-1.5 py-0.2 rounded-full bg-purple-100/90 text-purple-700">AI</span>' : ''}
+                    </div>
+                    <div class="text-[15px] sm:text-sm whitespace-pre-wrap break-words leading-snug">${linkifyUrls(reply.content)}</div>
                 </div>
-                <div class="text-sm whitespace-pre-wrap break-words leading-relaxed text-g-black">${linkifyUrls(reply.content)}</div>
                 ${isPersisted ? `
-                    <div class="mt-1 flex items-center justify-between gap-2 flex-wrap">
-                        <div class="flex items-center gap-1">${renderVotePills(reply)}</div>
-                        <div class="flex items-center gap-0.5 text-[11px] md:opacity-0 md:group-hover/reply:opacity-100 focus-within:opacity-100 transition-opacity">
-                            <button type="button" data-vote="1" data-id="${reply.id}" title="Upvote"
-                                class="px-1.5 py-0.5 rounded-md transition-colors ${reply.user_vote === 1 ? 'bg-blue-100 text-g-blue' : 'text-g-gray hover:bg-gray-200/70'}">👍</button>
-                            <button type="button" data-vote="-1" data-id="${reply.id}" title="Downvote"
-                                class="px-1.5 py-0.5 rounded-md transition-colors ${reply.user_vote === -1 ? 'bg-blue-100 text-g-blue' : 'text-g-gray hover:bg-gray-200/70'}">👎</button>
-                            ${isAdmin ? `<button type="button" data-mod-id="${reply.id}" data-hidden="${reply.is_hidden}"
-                                class="px-1.5 py-0.5 rounded-md text-red-500 hover:bg-red-50 transition-colors">${reply.is_hidden === 1 ? 'Unhide' : 'Hide'}</button>` : ''}
-                        </div>
-                    </div>` : ''}
+                    <div class="hidden md:flex items-center gap-0.5 text-[11px] bg-white/95 border border-g-border/80 rounded-full px-1 py-0.5 shadow-xs absolute top-1/2 -translate-y-1/2 left-full ml-1.5 z-10 opacity-0 group-hover/reply:opacity-100 focus-within:opacity-100 transition-opacity whitespace-nowrap">${actionBtns}</div>` : ''}
             </div>
+            ${isActive ? `
+                <div class="flex md:hidden items-center gap-1.5 mt-1">
+                    <div class="inline-flex items-center gap-0.5 text-[11px] bg-white border border-g-border/80 rounded-full px-1 py-0.5 shadow-xs">${actionBtns}</div>
+                    <span class="text-[10px] text-g-gray/70">${escHtml(formatShortDateTime(reply.created_at))}</span>
+                </div>` : ''}
         </div>`
+}
+
+const DIVIDER_GAP_MS = 20 * 60_000
+const BURST_GAP_MS = 5 * 60_000
+
+function sameSenderBurst(prev: ChatMessage, curr: ChatMessage): boolean {
+    if ((prev.replies?.length ?? 0) > 0) return false
+    const prevKey = prev.user_slug_prefix || String(prev.user_id || '')
+    const currKey = curr.user_slug_prefix || String(curr.user_id || '')
+    if (prevKey !== currKey) return false
+    if (formatDateKey(prev.created_at) !== formatDateKey(curr.created_at)) return false
+    const prevMs = new Date(prev.created_at).getTime() || 0
+    const currMs = new Date(curr.created_at).getTime() || 0
+    return Math.abs(currMs - prevMs) < BURST_GAP_MS
+}
+
+function needsTimestampDivider(prev: ChatMessage | undefined, curr: ChatMessage): boolean {
+    if (!prev) return true
+    if (formatDateKey(prev.created_at) !== formatDateKey(curr.created_at)) return true
+    const prevMs = new Date(prev.created_at).getTime() || 0
+    const currMs = new Date(curr.created_at).getTime() || 0
+    return Math.abs(currMs - prevMs) >= DIVIDER_GAP_MS
 }
 
 function renderMessages(): void {
@@ -264,102 +330,105 @@ function renderMessages(): void {
     }
 
     const isAdmin = state.user?.is_admin === 1
-    let prevDate = ''
-    let prevSender = ''
-    let prevTimeMs = 0
     const chunks: string[] = []
 
-    for (const msg of state.messages) {
-        const dateStr = formatDateLabel(msg.created_at)
-        const msgTimeMs = new Date(msg.created_at).getTime() || 0
-        const dateChanged = Boolean(dateStr && dateStr !== prevDate)
+    for (let i = 0; i < state.messages.length; i++) {
+        const msg = state.messages[i]!
+        const prev = i > 0 ? state.messages[i - 1] : undefined
+        const next = i + 1 < state.messages.length ? state.messages[i + 1] : undefined
 
-        if (dateChanged) {
-            prevDate = dateStr
-            prevSender = ''
-            chunks.push(`
-                <div class="flex items-center gap-3 my-5 first:mt-1">
-                    <div class="flex-1 h-px bg-g-border/70"></div>
-                    <span class="text-[11px] font-medium text-g-gray/80 px-2.5 py-0.5 rounded-full bg-[#F3F4F6]">${escHtml(dateStr)}</span>
-                    <div class="flex-1 h-px bg-g-border/70"></div>
-                </div>`)
+        const showDivider = needsTimestampDivider(prev, msg)
+        if (showDivider) {
+            const label = formatDividerTimestamp(msg.created_at)
+            if (label) {
+                chunks.push(`
+                    <div class="text-center my-4 first:mt-1 select-none">
+                        <span class="text-[11px] font-medium text-g-gray/65">${escHtml(label)}</span>
+                    </div>`)
+            }
         }
 
         const isAi = msg.user_slug_prefix === 'lumin-ai'
         const isOwn = !isAi && msg.user_slug_prefix === state.user?.slug_prefix
-        const senderKey = msg.user_slug_prefix || String(msg.user_id || '')
-        const isGrouped = !dateChanged && senderKey === prevSender && Math.abs(msgTimeMs - prevTimeMs) < 5 * 60_000
-
-        prevSender = senderKey
-        prevTimeMs = msgTimeMs
+        const isFirstInBurst = showDivider || !prev || !sameSenderBurst(prev, msg)
+        const nextHasDivider = next ? needsTimestampDivider(msg, next) : true
+        const isLastInBurst = !next || nextHasDivider || !sameSenderBurst(msg, next)
 
         const initials = isAi ? 'AI' : avatarInitials(msg.user_full_name, msg.user_slug_prefix)
         const color = isAi ? '#7E22CE' : avatarColor(msg.user_slug_prefix || 'u')
-        const bubbleCls = isOwn ? 'chat-bubble-mine' : isAi ? 'chat-bubble-ai' : 'chat-bubble-theirs'
+        const bubbleBase = isOwn ? 'chat-bubble-mine' : isAi ? 'chat-bubble-ai' : 'chat-bubble-theirs'
+        const bubbleCls = `${bubbleBase}${isLastInBurst ? ' chat-bubble-tail' : ''}`
         const isPersisted = typeof msg.id === 'number'
         const replyOpen = isPersisted && state.openReplyId === msg.id
-        const hasVotePills = msg.upvotes > 0 || msg.downvotes > 0
+        const isActive = isPersisted && state.activeMsgId === msg.id
+        const hasTapbacks = msg.upvotes > 0 || msg.downvotes > 0
+
+        const rowSpacing = hasTapbacks
+            ? 'mt-3.5'
+            : isFirstInBurst
+                ? (showDivider ? 'mt-1' : 'mt-3')
+                : 'mt-0.5'
 
         const avatarSlot = isOwn
             ? ''
-            : isGrouped
-                ? '<div class="w-8 flex-shrink-0"></div>'
-                : `<div class="w-8 h-8 rounded-full text-white text-xs font-semibold flex items-center justify-center flex-shrink-0 self-start mt-0.5" style="background-color:${color}">${escHtml(initials)}</div>`
+            : isLastInBurst
+                ? `<div class="w-7 h-7 rounded-full text-white text-[11px] font-semibold flex items-center justify-center flex-shrink-0 self-end mb-0.5" style="background-color:${color}">${escHtml(initials)}</div>`
+                : '<div class="w-7 flex-shrink-0"></div>'
 
-        const metaHeader = isGrouped
-            ? ''
-            : `<div class="flex items-baseline gap-2 mb-1 ${isOwn ? 'justify-end' : 'justify-start'}">
-                    ${!isOwn ? `<span class="text-xs font-semibold text-g-black">${escHtml(msg.user_full_name || msg.user_slug_prefix)}</span>` : ''}
-                    <span class="text-[11px] text-g-gray/75">${escHtml(formatTime(msg.created_at))}</span>
-               </div>`
+        const senderLabel = !isOwn && isFirstInBurst
+            ? `<div class="text-[11px] font-medium text-g-gray/75 ml-10 mb-0.5">${escHtml(msg.user_full_name || msg.user_slug_prefix)}</div>`
+            : ''
+
+        const actionBtns = isPersisted ? renderActionButtons(msg, isAdmin, true) : ''
 
         chunks.push(`
-            <article class="group flex ${isOwn ? 'justify-end' : 'justify-start'} gap-2.5 ${isGrouped ? 'mt-1' : 'mt-4 first:mt-0'}">
-                ${avatarSlot}
-                <div class="max-w-[85%] sm:max-w-[74%] min-w-0">
-                    ${metaHeader}
-                    <div class="${bubbleCls} px-3.5 py-2 text-sm whitespace-pre-wrap break-words leading-relaxed">
-                        ${linkifyUrls(msg.content)}
-                    </div>
-
-                    ${isPersisted ? `
-                        <div class="${hasVotePills ? 'mt-1' : 'mt-0.5'} flex items-center ${isOwn ? 'justify-end' : 'justify-start'} gap-1.5 flex-wrap min-h-[22px]">
-                            ${renderVotePills(msg)}
-                            <div class="flex items-center gap-0.5 text-[11px] md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                                <button type="button" data-vote="1" data-id="${msg.id}" title="Upvote"
-                                    class="px-1.5 py-0.5 rounded-md transition-colors ${msg.user_vote === 1 ? 'bg-blue-100 text-g-blue' : 'text-g-gray hover:bg-gray-100'}">👍</button>
-                                <button type="button" data-vote="-1" data-id="${msg.id}" title="Downvote"
-                                    class="px-1.5 py-0.5 rounded-md transition-colors ${msg.user_vote === -1 ? 'bg-blue-100 text-g-blue' : 'text-g-gray hover:bg-gray-100'}">👎</button>
-                                <button type="button" data-reply-open="${msg.id}" title="Reply"
-                                    class="px-1.5 py-0.5 rounded-md text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors">Reply</button>
-                                ${isAdmin ? `<button type="button" data-mod-id="${msg.id}" data-hidden="${msg.is_hidden}"
-                                    class="px-1.5 py-0.5 rounded-md text-red-500 hover:bg-red-50 transition-colors">${msg.is_hidden === 1 ? 'Unhide' : 'Hide'}</button>` : ''}
+            <article class="group/msg ${rowSpacing}">
+                ${senderLabel}
+                <div class="flex ${isOwn ? 'justify-end' : 'justify-start'} gap-2 items-end">
+                    ${avatarSlot}
+                    <div class="max-w-[88%] sm:max-w-[76%] min-w-0 flex flex-col ${isOwn ? 'items-end' : 'items-start'}">
+                        <div class="relative max-w-full">
+                            <div ${isPersisted ? `data-bubble-id="${msg.id}"` : ''} title="${escHtml(formatShortDateTime(msg.created_at))}"
+                                class="relative ${bubbleCls} px-3.5 py-1.5 text-[15px] sm:text-sm leading-snug cursor-pointer md:cursor-auto">
+                                ${renderTapbacks(msg, isOwn)}
+                                <div class="whitespace-pre-wrap break-words">${linkifyUrls(msg.content)}</div>
                             </div>
+                            ${isPersisted ? `
+                                <div class="hidden md:flex items-center gap-0.5 text-[11px] bg-white/95 border border-g-border/80 rounded-full px-1 py-0.5 shadow-xs absolute top-1/2 -translate-y-1/2 ${isOwn ? 'right-full mr-1.5' : 'left-full ml-1.5'} z-10 opacity-0 group-hover/msg:opacity-100 focus-within:opacity-100 transition-opacity whitespace-nowrap">${actionBtns}</div>` : ''}
                         </div>
+                        ${isActive ? `
+                            <div class="flex md:hidden items-center gap-1.5 mt-1 ${isOwn ? 'flex-row-reverse' : 'flex-row'}">
+                                <div class="inline-flex items-center gap-0.5 text-[11px] bg-white border border-g-border/80 rounded-full px-1 py-0.5 shadow-xs">${actionBtns}</div>
+                                <span class="text-[10px] text-g-gray/70">${escHtml(formatTime(msg.created_at))}</span>
+                            </div>` : ''}
+                    </div>
+                </div>
 
-                        <form data-reply-form="${msg.id}" class="${replyOpen ? '' : 'hidden'} mt-1.5 bg-[#F8F9FA] border border-g-border rounded-[14px] p-2.5">
+                ${isPersisted ? `
+                    <div class="${isOwn ? 'flex justify-end' : 'sm:pl-9'}">
+                        <form data-reply-form="${msg.id}" class="${replyOpen ? '' : 'hidden'} w-full sm:max-w-[76%] mt-1.5 bg-[#F5F5F7] border border-g-border/80 rounded-[16px] p-2.5">
                             <textarea data-reply-input="${msg.id}" rows="2" maxlength="4000" placeholder="Write a reply…"
                                 class="w-full text-sm text-g-black bg-transparent border-0 resize-none focus:outline-none">${escHtml(state.replyDrafts[msg.id as number] ?? '')}</textarea>
-                            <div class="mt-2 flex justify-end gap-1.5">
+                            <div class="mt-1.5 flex justify-end gap-1.5">
                                 <button type="button" data-reply-cancel="${msg.id}"
                                     class="text-xs font-medium text-g-gray px-3 py-1 rounded-full border border-g-border bg-white hover:bg-gray-50">Cancel</button>
                                 <button type="submit"
-                                    class="text-xs font-medium bg-g-blue hover:bg-blue-600 text-white px-3.5 py-1 rounded-full">Reply</button>
+                                    class="text-xs font-medium bg-[#007AFF] hover:bg-[#0066D6] text-white px-3.5 py-1 rounded-full">Reply</button>
                             </div>
-                        </form>` : ''}
+                        </form>
+                    </div>` : ''}
 
-                    ${(msg.replies || []).map(renderReply).join('')}
-                </div>
+                ${(msg.replies?.length ?? 0) > 0 ? `<div class="w-full sm:max-w-[82%] ${isOwn ? 'sm:ml-auto' : 'sm:pl-9'}">${msg.replies.map(renderReply).join('')}</div>` : ''}
             </article>`)
     }
 
     if (state.aiProcessing && state.currentChannel === 'ai') {
         chunks.push(`
-            <article class="flex justify-start gap-2.5 mt-4 opacity-85">
-                <div class="w-8 h-8 rounded-full text-white text-xs font-semibold flex items-center justify-center flex-shrink-0 self-start mt-0.5" style="background-color:#7E22CE">AI</div>
+            <article class="flex justify-start items-end gap-2 mt-3 opacity-90">
+                <div class="w-7 h-7 rounded-full text-white text-[11px] font-semibold flex items-center justify-center flex-shrink-0 mb-0.5" style="background-color:#7E22CE">AI</div>
                 <div>
-                    <div class="text-xs font-semibold text-g-black mb-1">Lumin AI</div>
-                    <div class="chat-bubble-ai px-4 py-3 flex items-center gap-1.5">
+                    <div class="text-[11px] font-medium text-g-gray/75 ml-1 mb-0.5">Lumin AI</div>
+                    <div class="chat-bubble-ai chat-bubble-tail px-4 py-3 flex items-center gap-1.5">
                         <span class="w-2 h-2 rounded-full bg-purple-400 animate-bounce" style="animation-delay:0ms"></span>
                         <span class="w-2 h-2 rounded-full bg-purple-400 animate-bounce" style="animation-delay:150ms"></span>
                         <span class="w-2 h-2 rounded-full bg-purple-400 animate-bounce" style="animation-delay:300ms"></span>
@@ -614,6 +683,7 @@ function bindEvents(): void {
         if (nextSlug === state.currentChannel) return
         state.currentChannel = nextSlug
         state.openReplyId = null
+        state.activeMsgId = null
         state.aiProcessing = false
         state.stickToBottom = true
         state.newMessageCount = 0
@@ -623,8 +693,23 @@ function bindEvents(): void {
         await loadMessages({ forceScrollBottom: true })
     })
 
-    // Search
-    el<HTMLInputElement>('#chat-search').addEventListener('input', (e) => {
+    // Search + mobile search toggle
+    const searchWrap = el<HTMLElement>('#chat-search-wrap')
+    const mobileSpacer = el<HTMLElement>('#mobile-header-spacer')
+    const btnMobileSearch = el<HTMLButtonElement>('#btn-mobile-search')
+    const searchInput = el<HTMLInputElement>('#chat-search')
+
+    const applyMobileSearch = (open: boolean) => {
+        state.mobileSearchOpen = open
+        searchWrap.classList.toggle('hidden', !open)
+        mobileSpacer.classList.toggle('hidden', open)
+        btnMobileSearch.setAttribute('aria-expanded', String(open))
+        if (open) searchInput.focus()
+    }
+
+    btnMobileSearch.addEventListener('click', () => applyMobileSearch(!state.mobileSearchOpen))
+
+    searchInput.addEventListener('input', (e) => {
         state.q = (e.target as HTMLInputElement).value.trim()
         if (!state.q && state.sort === 'relevance') state.sort = 'date'
         applySortPills()
@@ -718,6 +803,20 @@ function bindEvents(): void {
             const isCurrentlyHidden = modBtn.dataset.hidden === '1'
             const res = await api('PATCH', `/api/chat/messages/${id}/moderate`, { is_hidden: !isCurrentlyHidden })
             if (res.ok) await loadMessages({ silent: true })
+            return
+        }
+
+        // Tap a bubble (especially on mobile) to reveal its action pill & timestamp
+        if (!target.closest('a, button, form')) {
+            const bubble = target.closest<HTMLElement>('[data-bubble-id]')
+            if (bubble) {
+                const id = Number(bubble.dataset.bubbleId)
+                state.activeMsgId = state.activeMsgId === id ? null : id
+                renderMessages()
+            } else if (state.activeMsgId !== null) {
+                state.activeMsgId = null
+                renderMessages()
+            }
         }
     })
 
@@ -768,6 +867,7 @@ function bindEvents(): void {
         if (!content) return
         messageInput.value = ''
         messageInput.style.height = 'auto'
+        syncSendButton()
         await postMessage(content)
     }
 
@@ -786,6 +886,7 @@ function bindEvents(): void {
     messageInput.addEventListener('input', () => {
         messageInput.style.height = 'auto'
         messageInput.style.height = `${Math.min(messageInput.scrollHeight, 112)}px`
+        syncSendButton()
     })
 
     // Emoji picker
@@ -810,6 +911,7 @@ function bindEvents(): void {
         messageInput.value = messageInput.value.slice(0, start) + emoji + messageInput.value.slice(end)
         const pos = start + emoji.length
         messageInput.setSelectionRange(pos, pos)
+        syncSendButton()
         messageInput.focus()
         emojiPicker.classList.add('hidden')
         btnEmoji.setAttribute('aria-expanded', 'false')
@@ -844,12 +946,16 @@ async function boot(): Promise<void> {
     const qSearch = params.get('q')?.trim()
     if (qSearch) {
         state.q = qSearch
+        state.mobileSearchOpen = true
         el<HTMLInputElement>('#chat-search').value = qSearch
+        el<HTMLElement>('#chat-search-wrap').classList.remove('hidden')
+        el<HTMLElement>('#mobile-header-spacer').classList.add('hidden')
     }
 
     bindEvents()
     applySidebarLayout()
     applySortPills()
+    syncSendButton()
 
     await loadChannels()
     el('#loading').classList.add('hidden')

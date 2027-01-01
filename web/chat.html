@@ -15,32 +15,47 @@
     <script type="module" src="./chat.ts"></script>
     <style>
         .chat-bubble-mine {
-            background: #E8F0FE;
-            color: #1F1F1F;
-            border: 1px solid #D2E3FC;
+            background: #007AFF;
+            color: #FFFFFF;
+            border-radius: 18px;
+        }
+
+        .chat-bubble-mine.chat-bubble-tail {
             border-radius: 18px 18px 4px 18px;
         }
 
-        .chat-bubble-mine a,
-        .chat-bubble-theirs a,
-        .chat-bubble-ai a {
-            color: #1A73E8;
+        .chat-bubble-mine a {
+            color: #FFFFFF;
             text-decoration: underline;
             text-underline-offset: 2px;
         }
 
         .chat-bubble-theirs {
-            background: #F3F4F6;
+            background: #E9E9EB;
             color: #1F1F1F;
-            border: 1px solid transparent;
+            border-radius: 18px;
+        }
+
+        .chat-bubble-theirs.chat-bubble-tail {
             border-radius: 18px 18px 18px 4px;
         }
 
         .chat-bubble-ai {
-            background: #F6F0FF;
+            background: #F3E8FF;
             color: #1F1F1F;
             border: 1px solid #E9D5FF;
+            border-radius: 18px;
+        }
+
+        .chat-bubble-ai.chat-bubble-tail {
             border-radius: 18px 18px 18px 4px;
+        }
+
+        .chat-bubble-theirs a,
+        .chat-bubble-ai a {
+            color: #007AFF;
+            text-decoration: underline;
+            text-underline-offset: 2px;
         }
     </style>
 </head>
@@ -79,16 +94,29 @@
                 <p id="header-user-name" class="text-xs text-g-gray truncate">Loading…</p>
             </div>
 
-            <!-- Search bar -->
-            <div class="flex-1 max-w-md mx-auto relative">
+            <!-- Search bar (desktop inline; toggled via search icon on mobile) -->
+            <div id="chat-search-wrap" class="hidden sm:block flex-1 max-w-md mx-auto relative">
                 <svg class="w-4 h-4 text-g-gray/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                     fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
                 </svg>
                 <input id="chat-search" type="search" placeholder="Search channel…"
-                    class="w-full bg-[#F3F4F6] focus:bg-white border border-transparent focus:border-g-blue rounded-full pl-9 pr-4 py-1.5 text-sm text-g-black focus:outline-none transition-colors">
+                    class="w-full bg-[#F3F4F6] focus:bg-white border border-transparent focus:border-[#007AFF] rounded-full pl-9 pr-4 py-1.5 text-sm text-g-black focus:outline-none transition-colors">
             </div>
+
+            <!-- Mobile spacer when search is collapsed -->
+            <div id="mobile-header-spacer" class="flex-1 sm:hidden"></div>
+
+            <!-- Mobile search toggle -->
+            <button id="btn-mobile-search" type="button"
+                class="sm:hidden p-2 rounded-full text-g-gray hover:text-[#007AFF] hover:bg-blue-50 transition-colors"
+                title="Search channel" aria-label="Search channel" aria-expanded="false">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
+                </svg>
+            </button>
 
             <!-- Suite menu -->
             <div class="relative flex-shrink-0">
@@ -140,32 +168,32 @@
 
         <!-- PANE 2: Messages + Composer -->
         <main class="flex-1 min-w-0 flex flex-col bg-[#E8ECF1] sm:p-4 min-h-0">
-            <div class="max-w-4xl w-full mx-auto flex-1 min-h-0 bg-white sm:border sm:border-g-border sm:rounded-[20px] sm:shadow-xs flex flex-col overflow-hidden relative">
-                <!-- Channel subheader -->
-                <div class="flex-shrink-0 bg-white border-b border-g-border/80 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="max-w-4xl w-full mx-auto flex-1 min-h-0 bg-white sm:border sm:border-g-border/80 sm:rounded-[20px] sm:shadow-xs flex flex-col overflow-hidden relative">
+                <!-- Frosted Channel Subheader -->
+                <div class="flex-shrink-0 z-10 bg-white/80 backdrop-blur-md border-b border-g-border/60 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2 min-w-0">
                         <h2 id="channel-title" class="text-sm sm:text-base font-semibold text-g-black truncate">#general</h2>
                         <span id="channel-ai-pill"
                             class="hidden text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200/80">AI</span>
-                        <span id="status-text" class="text-xs text-g-gray">Loading…</span>
+                        <span id="status-text" class="text-xs text-g-gray/75">Loading…</span>
                     </div>
 
-                    <!-- Sort pills -->
-                    <div id="sort-pills" class="flex items-center gap-1">
+                    <!-- Sort pills (only shown while searching or non-default sort) -->
+                    <div id="sort-pills" class="hidden flex items-center gap-1">
                         <button type="button" data-sort="date"
-                            class="sort-btn text-[11px] font-medium px-2.5 py-1 rounded-full border border-g-blue text-g-blue bg-blue-50/70">Recent</button>
+                            class="sort-btn text-[11px] font-medium px-2.5 py-1 rounded-full border border-[#007AFF] text-[#007AFF] bg-blue-50/70">Recent</button>
                         <button type="button" data-sort="popularity"
-                            class="sort-btn text-[11px] font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray bg-white hover:border-g-blue">Popular</button>
+                            class="sort-btn text-[11px] font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray bg-white hover:border-[#007AFF]">Popular</button>
                         <button id="sort-relevance-btn" type="button" data-sort="relevance"
-                            class="hidden sort-btn text-[11px] font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray bg-white hover:border-g-blue">Relevant</button>
+                            class="hidden sort-btn text-[11px] font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray bg-white hover:border-[#007AFF]">Relevant</button>
                     </div>
                 </div>
 
                 <!-- Messages Scroll Container -->
-                <div id="messages-scroll" class="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 bg-white">
+                <div id="messages-scroll" class="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-4 bg-white">
                     <div id="load-older-wrap" class="hidden text-center mb-4">
                         <button id="btn-load-older" type="button"
-                            class="text-xs font-medium text-g-gray hover:text-g-blue bg-[#F8F9FA] border border-g-border hover:border-g-blue px-4 py-1.5 rounded-full transition-colors">
+                            class="text-xs font-medium text-g-gray hover:text-[#007AFF] bg-[#F5F5F7] border border-g-border/80 hover:border-[#007AFF] px-4 py-1.5 rounded-full transition-colors">
                             Load older messages
                         </button>
                     </div>
@@ -174,34 +202,37 @@
 
                 <!-- Floating New Messages Badge -->
                 <button id="btn-new-messages" type="button"
-                    class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 z-20 bg-g-blue hover:bg-blue-600 text-white text-xs font-semibold px-4 py-1.5 rounded-full shadow-md transition-colors">
+                    class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 z-20 bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-semibold px-4 py-1.5 rounded-full shadow-md transition-colors">
                     New messages ↓
                 </button>
 
-                <!-- Composer -->
-                <div class="flex-shrink-0 bg-[#FAFAFA] border-t border-g-border/80 px-3 sm:px-5 py-3">
+                <!-- Frosted Apple Messages-style Composer -->
+                <div class="flex-shrink-0 z-10 bg-white/80 backdrop-blur-md border-t border-g-border/60 px-3 sm:px-5 py-2.5">
                     <form id="composer-form" class="relative">
                         <!-- Emoji Picker Popover -->
                         <div id="emoji-picker"
                             class="hidden absolute bottom-14 left-0 z-30 bg-white border border-g-border rounded-[16px] shadow-lg p-2.5 w-72 grid grid-cols-8 gap-1">
                         </div>
 
-                        <div class="flex items-end gap-2 bg-white border border-g-border focus-within:border-g-blue rounded-[20px] px-2.5 py-1.5 transition-colors">
+                        <div class="flex items-end gap-1.5 bg-[#F5F5F7] focus-within:bg-white border border-g-border/80 focus-within:border-[#007AFF]/60 rounded-[22px] pl-1.5 pr-1.5 py-1 transition-colors">
                             <button id="btn-emoji" type="button" aria-label="Insert emoji" aria-expanded="false"
-                                class="flex-shrink-0 p-1.5 rounded-full text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors">
+                                class="flex-shrink-0 w-8 h-8 rounded-full inline-flex items-center justify-center text-g-gray hover:text-[#007AFF] hover:bg-black/5 transition-colors">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <circle cx="12" cy="12" r="10" stroke-width="2" />
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    <circle cx="12" cy="12" r="10" stroke-width="1.8" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                                         d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01" />
                                 </svg>
                             </button>
 
                             <textarea id="message-input" rows="1" maxlength="4000" placeholder="Message #general…"
-                                class="flex-1 bg-transparent border-0 resize-none text-sm text-g-black placeholder:text-gray-400 focus:outline-none py-1.5 max-h-28 leading-snug"></textarea>
+                                class="flex-1 bg-transparent border-0 resize-none text-sm text-g-black placeholder:text-gray-400 focus:outline-none py-1.5 px-1 max-h-28 leading-snug"></textarea>
 
-                            <button id="btn-send" type="submit"
-                                class="flex-shrink-0 bg-g-blue hover:bg-blue-600 disabled:opacity-40 text-white text-xs sm:text-sm font-medium px-4 py-1.5 rounded-full transition-colors">
-                                Send
+                            <button id="btn-send" type="submit" disabled aria-label="Send message" title="Send"
+                                class="flex-shrink-0 w-8 h-8 rounded-full bg-[#007AFF] hover:bg-[#0066D6] disabled:bg-gray-300 disabled:text-white/80 text-white inline-flex items-center justify-center transition-colors">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                                        d="M12 19V5m0 0l-6 6m6-6l6 6" />
+                                </svg>
                             </button>
                         </div>
                     </form>
