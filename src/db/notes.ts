@@ -193,7 +193,6 @@ export async function createNote(
     input: { user_id: number; channel_id: number; content: string; created_at?: string },
 ): Promise<Note> {
     const content = input.content.trim()
-    if (!content) throw new Error('Note content is required')
     await assertChannelOwnership(db, input.user_id, input.channel_id)
 
     // created_at override lets copied content (e.g. bookmark → blog draft) preserve its original date.
@@ -225,7 +224,6 @@ export async function createNote(
 
 export async function updateNote(db: D1Database, input: { user_id: number; note_id: number; content: string }): Promise<Note | null> {
     const content = input.content.trim()
-    if (!content) throw new Error('Note content is required')
 
     const updated = await db
         .prepare(

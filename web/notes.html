@@ -322,6 +322,11 @@
                                 class="text-xs font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray hover:border-g-blue hover:text-g-blue transition-colors">
                                 Files <span id="attachments-badge" class="ml-0.5 text-[11px]">0</span>
                             </button>
+                            <button id="btn-toolbar-drive" type="button"
+                                class="text-xs font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray hover:border-g-blue hover:text-g-blue transition-colors"
+                                title="Browse Lumin Drive and insert image or file link">
+                                + Drive
+                            </button>
                             <button id="btn-toggle-blog" type="button"
                                 class="hidden text-xs font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray hover:border-g-blue hover:text-g-blue transition-colors">
                                 Blog
@@ -443,24 +448,61 @@
         </div>
     </div>
 
-    <!-- Modal: Attach from Drive -->
-    <div id="modal-drive" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-        <div class="bg-white border border-g-border rounded-[20px] w-full max-w-lg p-6 shadow-xl flex flex-col max-h-[80dvh]">
-            <div class="flex items-center justify-between mb-3">
-                <div>
-                    <h3 class="text-base font-semibold text-g-black">Attach from Drive</h3>
-                    <p class="text-xs text-g-gray">Select an existing Drive file to link to this note.</p>
+    <!-- Modal: Browse & Insert from Drive (with Live Preview) -->
+    <div id="modal-drive" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-6">
+        <div class="bg-white border border-g-border rounded-[20px] w-full max-w-5xl h-[86dvh] shadow-2xl flex flex-col overflow-hidden">
+            <!-- Header -->
+            <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-g-border bg-[#FAFAFA]">
+                <div class="min-w-0">
+                    <h3 class="text-sm sm:text-base font-semibold text-g-black">Insert from Lumin Drive</h3>
+                    <p class="text-[11px] sm:text-xs text-g-gray">Browse folders, preview files, and insert a markdown link at your cursor.</p>
                 </div>
-                <button id="btn-close-drive" type="button" class="p-1.5 rounded-full text-g-gray hover:bg-gray-100">
+                <button id="btn-close-drive" type="button" title="Close (Esc)"
+                    class="p-1.5 rounded-full text-g-gray hover:bg-gray-200/70">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M6 18L18 6M6 6l12 12" />
                     </svg>
                 </button>
             </div>
-            <input id="drive-search" type="search" placeholder="Search Drive files…"
-                class="w-full border border-g-border rounded-full px-4 py-2 text-sm mb-3 focus:outline-none focus:border-g-blue">
-            <div id="drive-picker-list" class="flex-1 overflow-y-auto space-y-2 min-h-[160px]"></div>
+
+            <!-- Search + Breadcrumbs -->
+            <div class="px-4 sm:px-5 py-2.5 border-b border-g-border bg-white flex flex-col sm:flex-row sm:items-center gap-2">
+                <div id="drive-breadcrumbs" class="flex items-center gap-1 text-xs text-g-gray flex-wrap min-w-0 flex-1"></div>
+                <input id="drive-search" type="search" placeholder="Search Drive files…"
+                    class="w-full sm:w-64 border border-g-border rounded-full px-3.5 py-1.5 text-xs focus:outline-none focus:border-g-blue">
+            </div>
+
+            <!-- Split Browser + Preview -->
+            <div class="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
+                <!-- Left: Folder & File List -->
+                <div id="drive-picker-list"
+                    class="w-full md:w-80 md:flex-shrink-0 border-b md:border-b-0 md:border-r border-g-border overflow-y-auto p-2.5 space-y-1 max-h-[34dvh] md:max-h-none bg-white">
+                </div>
+
+                <!-- Right: File Preview + Insert Action -->
+                <div class="flex-1 min-w-0 min-h-0 flex flex-col bg-[#F8F9FA]">
+                    <div id="drive-preview-body" class="flex-1 min-h-0 overflow-auto p-4 flex flex-col">
+                        <div class="m-auto text-center text-xs text-g-gray px-4">
+                            Select a file on the left to preview it before inserting.
+                        </div>
+                    </div>
+                    <div id="drive-preview-footer" class="hidden flex-shrink-0 px-4 py-3 border-t border-g-border bg-white flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <p id="drive-preview-name" class="text-xs font-semibold text-g-black truncate"></p>
+                            <p id="drive-preview-meta" class="text-[11px] text-g-gray truncate"></p>
+                        </div>
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <a id="drive-preview-open" href="#" target="_blank" rel="noopener noreferrer"
+                                class="hidden text-xs font-medium text-g-blue hover:underline px-2 py-1">Open ↗</a>
+                            <button id="btn-drive-insert" type="button"
+                                class="text-xs font-semibold bg-g-blue hover:bg-blue-600 text-white px-4 py-2 rounded-full transition-colors">
+                                Insert into Note
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 

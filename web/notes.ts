@@ -690,9 +690,73 @@ async function uploadAttachmentFiles(files: FileList | File[], insertIntoEditor 
     renderNotesList()
 }
 
+const PASTED_URL_RE = /^https?:\/\/\S+$/i
+
+function extractHtmlAnchorLabel(event: ClipboardEvent, url: string): string | null {
+    const html = event.clipboardData?.getData('text/html')
+    if (!html) return null
+    try {
+        const doc = new DOMParser().parseFromString(html, 'text/html')
+        const a = doc.querySelector('a[href]')
+        const label = a?.textContent?.trim()
+        if (label && label !== url && !PASTED_URL_RE.test(label)) {
+            return label.replace(/[\[\]]/g, '\\$&')
+        }
+    } catch {
+        // ignore malformed clipboard HTML
+    }
+    return null
+}
+
+function tryConvertPastedUrlToMarkdownLink(event: ClipboardEvent): boolean {
+    const text = event.clipboardData?.getData('text/plain')?.trim()
+    if (!text || !PASTED_URL_RE.test(text)) return false
+
+    const input = el<HTMLTextAreaElement>('#note-editor-input')
+    const cursor = window.D11NotesEditorShortcuts?.getCursor?.(input) as
+        | { type?: string; from?: number; to?: number; start?: number; end?: number }
+        | null
+        | undefined
+    if (!cursor) return false
+
+    const start = cursor.type === 'cm6' ? (cursor.from ?? 0) : (cursor.start ?? 0)
+    const end = cursor.type === 'cm6' ? (cursor.to ?? 0) : (cursor.end ?? 0)
+    const docValue = getEditorContent()
+
+    // Case 1: Paste over highlighted text -> [selection](url)
+    if (start !== end) {
+        const selected = docValue.slice(start, end)
+        if (!selected.trim()) return false
+        event.preventDefault()
+        window.D11NotesEditorShortcuts?.insertAtCursor?.(`[${selected}](${text})`, input, cursor)
+        scheduleContentSave()
+        return true
+    }
+
+    // Case 2: Bare URL pasted with no selection -> [label](url)
+    // Skip if already inside markdown link syntax, angle brackets, quotes, or backticks.
+    const prevChar = start > 0 ? docValue[start - 1] : ''
+    if (prevChar && '(<"\'`'.includes(prevChar)) return false
+
+    let label = extractHtmlAnchorLabel(event, text)
+    if (!label) {
+        try {
+            label = new URL(text).hostname.replace(/^www\./, '') || text
+        } catch {
+            label = text
+        }
+    }
+
+    event.preventDefault()
+    window.D11NotesEditorShortcuts?.insertAtCursor?.(`[${label}](${text})`, input, cursor)
+    scheduleContentSave()
+    return true
+}
+
 async function handleEditorPaste(event: ClipboardEvent): Promise<void> {
     const note = activeNote()
     if (!note) return
+    if (tryConvertPastedUrlToMarkdownLink(event)) return
     const items = Array.from(event.clipboardData?.items || [])
     const imageFiles = items
         .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
@@ -705,33 +769,306 @@ async function handleEditorPaste(event: ClipboardEvent): Promise<void> {
     }
 }
 
-async function loadDrivePicker(q = ''): Promise<void> {
+type DriveBrowserItem = {
+    drive_item_id: number | null
+    kind: 'folder' | 'file'
+    display_name: string
+    content_type?: string | null
+    size?: number | null
+    virtual_key?: string
+    source?: string
+}
+
+type DriveCrumb = { id: number | null; name: string }
+
+const driveBrowser = {
+    parentId: null as number | null,
+    path: [{ id: null, name: 'My Drive' }] as DriveCrumb[],
+    items: [] as DriveBrowserItem[],
+    selected: null as DriveBrowserItem | null,
+    searchQuery: '',
+    insertCursor: null as unknown,
+}
+
+const MAX_DRIVE_TEXT_PREVIEW_BYTES = 2 * 1024 * 1024
+
+function isInlineSafeImageType(ct?: string | null): boolean {
+    const base = (ct || '').split(';')[0]?.toLowerCase().trim() ?? ''
+    return base === 'image/png' || base === 'image/jpeg' || base === 'image/webp' || base === 'image/gif' || base === 'image/avif'
+}
+
+function isDrivePdf(ct?: string | null): boolean {
+    return Boolean(ct && ct.toLowerCase().includes('pdf'))
+}
+
+function isDriveVideo(ct?: string | null): boolean {
+    return Boolean(ct && ct.toLowerCase().startsWith('video/'))
+}
+
+function isDriveAudio(ct?: string | null): boolean {
+    return Boolean(ct && ct.toLowerCase().startsWith('audio/'))
+}
+
+function isDriveMarkdown(ct?: string | null, name?: string | null): boolean {
+    const c = (ct || '').toLowerCase()
+    const n = (name || '').toLowerCase()
+    return c.includes('markdown') || n.endsWith('.md') || n.endsWith('.markdown')
+}
+
+function isDriveText(ct?: string | null, name?: string | null): boolean {
+    const c = (ct || '').toLowerCase()
+    const n = (name || '').toLowerCase()
+    if (c.startsWith('text/') || c.includes('json') || c.includes('xml') || c.includes('javascript') || c.includes('yaml')) return true
+    return /\.(txt|md|json|js|ts|tsx|jsx|css|html|xml|yml|yaml|sql|sh|py|csv|log|toml|ini|env)$/i.test(n)
+}
+
+function openDriveModal(): void {
+    const note = activeNote()
+    if (!note) return
+    const input = el<HTMLTextAreaElement>('#note-editor-input')
+    driveBrowser.insertCursor = window.D11NotesEditorShortcuts?.getCursor?.(input) ?? null
+    driveBrowser.parentId = null
+    driveBrowser.path = [{ id: null, name: 'My Drive' }]
+    driveBrowser.selected = null
+    driveBrowser.searchQuery = ''
+    el<HTMLInputElement>('#drive-search').value = ''
+    resetDrivePreview()
+    el('#modal-drive').classList.remove('hidden')
+    void loadDriveBrowser()
+    el<HTMLInputElement>('#drive-search').focus()
+}
+
+function closeDriveModal(): void {
+    driveBrowser.selected = null
+    resetDrivePreview()
+    el('#modal-drive').classList.add('hidden')
+}
+
+function resetDrivePreview(message = 'Select a file on the left to preview it before inserting.'): void {
+    el('#drive-preview-body').innerHTML = `<div class="m-auto text-center text-xs text-g-gray px-4">${escHtml(message)}</div>`
+    el('#drive-preview-footer').classList.add('hidden')
+}
+
+function renderDriveBreadcrumbs(): void {
+    const host = el<HTMLElement>('#drive-breadcrumbs')
+    if (driveBrowser.searchQuery.trim()) {
+        host.innerHTML = `<span class="font-medium text-g-black">Search results for “${escHtml(driveBrowser.searchQuery.trim())}”</span>`
+        return
+    }
+    host.innerHTML = driveBrowser.path.map((crumb, idx) => {
+        const isLast = idx === driveBrowser.path.length - 1
+        const sep = idx > 0 ? '<span class="text-g-border">/</span>' : ''
+        if (isLast) {
+            return `${sep}<span class="font-semibold text-g-black">${escHtml(crumb.name)}</span>`
+        }
+        return `${sep}<button type="button" data-drive-crumb="${idx}" class="hover:text-g-blue hover:underline">${escHtml(crumb.name)}</button>`
+    }).join('')
+}
+
+function renderDriveBrowserList(): void {
     const listEl = el<HTMLElement>('#drive-picker-list')
-    listEl.innerHTML = '<p class="text-xs text-g-gray py-6 text-center">Loading Drive files…</p>'
-    const params = new URLSearchParams()
-    if (q.trim()) params.set('q', q.trim())
-    const res = await api('GET', `/api/drive/picker?${params.toString()}`)
+    const items = driveBrowser.items
+    if (!items.length) {
+        listEl.innerHTML = '<p class="text-xs text-g-gray py-8 text-center">No files or folders here.</p>'
+        return
+    }
+
+    listEl.innerHTML = items.map((item) => {
+        const isFolder = item.kind === 'folder'
+        const isSelected = !isFolder && driveBrowser.selected?.drive_item_id === item.drive_item_id
+        const icon = isFolder
+            ? '<span class="text-g-blue text-sm flex-shrink-0">📁</span>'
+            : isInlineSafeImageType(item.content_type)
+                ? '<span class="text-emerald-600 text-sm flex-shrink-0">🖼️</span>'
+                : isDrivePdf(item.content_type)
+                    ? '<span class="text-red-500 text-sm flex-shrink-0">📄</span>'
+                    : '<span class="text-g-gray text-sm flex-shrink-0">📎</span>'
+        return `
+            <button type="button" data-drive-item="${item.drive_item_id}" data-drive-kind="${item.kind}"
+                class="w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-[10px] border transition-colors ${
+                    isSelected
+                        ? 'bg-blue-50/80 border-g-blue text-g-black'
+                        : 'bg-white border-transparent hover:bg-[#F8F9FA] hover:border-g-border text-g-black'
+                }">
+                ${icon}
+                <div class="min-w-0 flex-1">
+                    <p class="text-xs font-medium truncate">${escHtml(item.display_name)}</p>
+                    ${isFolder ? '<p class="text-[11px] text-g-gray">Folder</p>' : `<p class="text-[11px] text-g-gray">${escHtml(formatBytes(item.size ?? 0))}</p>`}
+                </div>
+                ${isFolder ? '<span class="text-xs text-g-gray">›</span>' : ''}
+            </button>`
+    }).join('')
+}
+
+async function loadDriveBrowser(): Promise<void> {
+    renderDriveBreadcrumbs()
+    const listEl = el<HTMLElement>('#drive-picker-list')
+    listEl.innerHTML = '<p class="text-xs text-g-gray py-8 text-center">Loading Drive…</p>'
+
+    const q = driveBrowser.searchQuery.trim()
+    const endpoint = q
+        ? `/api/drive/search?q=${encodeURIComponent(q)}`
+        : driveBrowser.parentId !== null
+            ? `/api/drive/tree?parent_id=${driveBrowser.parentId}`
+            : '/api/drive/tree'
+
+    const res = await api('GET', endpoint)
     if (!res.ok) {
-        listEl.innerHTML = `<p class="text-xs text-red-500 py-6 text-center">${escHtml(await apiError(res))}</p>`
+        listEl.innerHTML = `<p class="text-xs text-red-500 py-8 text-center">${escHtml(await apiError(res))}</p>`
         return
     }
-    const { data } = (await res.json()) as { data: DrivePickerItem[] }
-    if (!data?.length) {
-        listEl.innerHTML = '<p class="text-xs text-g-gray py-6 text-center">No matching Drive files.</p>'
+    const { data } = (await res.json()) as { data: DriveBrowserItem[] }
+    const filtered = (data || []).filter((it) => Boolean(it.drive_item_id) && it.source !== 'virtual')
+    // Folders first, then files alphabetically
+    filtered.sort((a, b) => {
+        if (a.kind !== b.kind) return a.kind === 'folder' ? -1 : 1
+        return a.display_name.localeCompare(b.display_name, undefined, { sensitivity: 'base' })
+    })
+    driveBrowser.items = filtered
+    renderDriveBrowserList()
+}
+
+function renderDrivePreviewUnsupported(bodyEl: HTMLElement, item: DriveBrowserItem, msg = 'Preview is not supported for this file type.'): void {
+    bodyEl.innerHTML = `
+        <div class="m-auto w-full max-w-sm bg-white border border-g-border rounded-[14px] p-6 text-center">
+            <p class="text-sm font-semibold text-g-black break-words">${escHtml(item.display_name)}</p>
+            <p class="text-xs text-g-gray mt-1">${escHtml(item.content_type || 'File')} · ${escHtml(formatBytes(item.size ?? 0))}</p>
+            <p class="text-xs text-g-gray mt-3">${escHtml(msg)}</p>
+            <p class="text-[11px] text-g-gray/80 mt-2">You can still insert its markdown link into your note below.</p>
+        </div>`
+}
+
+async function previewDriveItem(item: DriveBrowserItem): Promise<void> {
+    if (item.kind !== 'file' || !item.drive_item_id) return
+    driveBrowser.selected = item
+    renderDriveBrowserList()
+
+    const bodyEl = el<HTMLElement>('#drive-preview-body')
+    const footerEl = el<HTMLElement>('#drive-preview-footer')
+    const openLink = el<HTMLAnchorElement>('#drive-preview-open')
+    const insertBtn = el<HTMLButtonElement>('#btn-drive-insert')
+
+    el<HTMLElement>('#drive-preview-name').textContent = item.display_name
+    el<HTMLElement>('#drive-preview-meta').textContent = `${item.content_type || 'File'} · ${formatBytes(item.size ?? 0)}`
+    insertBtn.disabled = false
+    insertBtn.textContent = 'Insert into Note'
+    openLink.classList.add('hidden')
+    footerEl.classList.remove('hidden')
+    bodyEl.innerHTML = '<div class="m-auto text-xs text-g-gray">Loading preview…</div>'
+
+    const res = await api('GET', `/api/drive/items/${item.drive_item_id}/download`)
+    if (!res.ok) {
+        renderDrivePreviewUnsupported(bodyEl, item, await apiError(res))
         return
     }
-    listEl.innerHTML = data.map((item) => `
-        <div class="flex items-center justify-between gap-3 p-3 rounded-[12px] border border-g-border hover:border-g-blue bg-[#FAFAFA]">
-            <div class="min-w-0">
-                <p class="text-sm font-medium text-g-black truncate">${escHtml(item.filename)}</p>
-                <p class="text-xs text-g-gray">${escHtml(formatBytes(item.size))}</p>
-            </div>
-            <button type="button" data-drive-attach="${item.drive_item_id}"
-                class="flex-shrink-0 text-xs font-medium bg-g-blue hover:bg-blue-600 text-white px-3.5 py-1.5 rounded-full">
-                Attach
-            </button>
-        </div>
-    `).join('')
+    if (driveBrowser.selected?.drive_item_id !== item.drive_item_id) return
+
+    const { data: urls } = (await res.json()) as { data: { url: string; inline_url: string; filename: string } }
+
+    if (isInlineSafeImageType(item.content_type)) {
+        openLink.href = urls.inline_url
+        openLink.classList.remove('hidden')
+        bodyEl.innerHTML = `<div class="m-auto flex items-center justify-center w-full">
+            <img id="drive-preview-img" src="${escHtml(urls.inline_url)}" alt="${escHtml(item.display_name)}"
+                class="max-h-[58dvh] max-w-full rounded-[12px] object-contain bg-white shadow-xs">
+        </div>`
+        el<HTMLImageElement>('#drive-preview-img').addEventListener('error', () => {
+            renderDrivePreviewUnsupported(bodyEl, item, 'Your browser could not display this image inline.')
+        })
+        return
+    }
+
+    if (isDrivePdf(item.content_type)) {
+        openLink.href = urls.inline_url
+        openLink.classList.remove('hidden')
+        bodyEl.innerHTML = `<iframe src="${escHtml(urls.inline_url)}" title="${escHtml(item.display_name)}"
+            class="w-full flex-1 min-h-[45dvh] rounded-[12px] border border-g-border bg-white"></iframe>`
+        return
+    }
+
+    if (isDriveVideo(item.content_type)) {
+        openLink.href = urls.inline_url
+        openLink.classList.remove('hidden')
+        bodyEl.innerHTML = `<div class="m-auto flex items-center justify-center w-full">
+            <video controls playsinline src="${escHtml(urls.inline_url)}"
+                class="max-h-[58dvh] max-w-full rounded-[12px] bg-black"></video>
+        </div>`
+        return
+    }
+
+    if (isDriveAudio(item.content_type)) {
+        openLink.href = urls.inline_url
+        openLink.classList.remove('hidden')
+        bodyEl.innerHTML = `<div class="m-auto w-full max-w-sm bg-white border border-g-border rounded-[14px] p-5 text-center">
+            <p class="text-xs font-semibold text-g-black truncate mb-3">${escHtml(item.display_name)}</p>
+            <audio controls src="${escHtml(urls.inline_url)}" class="w-full"></audio>
+        </div>`
+        return
+    }
+
+    if (isDriveMarkdown(item.content_type, item.display_name)) {
+        if ((item.size ?? 0) > MAX_DRIVE_TEXT_PREVIEW_BYTES) {
+            renderDrivePreviewUnsupported(bodyEl, item, 'File is too large to preview inline.')
+            return
+        }
+        const text = await fetch(urls.inline_url).then((r) => r.text())
+        if (driveBrowser.selected?.drive_item_id !== item.drive_item_id) return
+        const html = marked.parse(text, { breaks: true, gfm: true })
+        bodyEl.innerHTML = `<div class="markdown-body bg-white border border-g-border rounded-[12px] p-4 text-xs">${typeof html === 'string' ? html : ''}</div>`
+        return
+    }
+
+    if (isDriveText(item.content_type, item.display_name)) {
+        if ((item.size ?? 0) > MAX_DRIVE_TEXT_PREVIEW_BYTES) {
+            renderDrivePreviewUnsupported(bodyEl, item, 'File is too large to preview inline.')
+            return
+        }
+        const text = await fetch(urls.inline_url).then((r) => r.text())
+        if (driveBrowser.selected?.drive_item_id !== item.drive_item_id) return
+        bodyEl.innerHTML = `<pre class="text-xs font-mono text-g-black bg-white border border-g-border rounded-[12px] p-3.5 overflow-x-auto whitespace-pre-wrap break-words">${escHtml(text)}</pre>`
+        return
+    }
+
+    renderDrivePreviewUnsupported(bodyEl, item)
+}
+
+async function insertSelectedDriveItem(): Promise<void> {
+    const item = driveBrowser.selected
+    const note = activeNote()
+    if (!item?.drive_item_id || !note) return
+
+    const btn = el<HTMLButtonElement>('#btn-drive-insert')
+    btn.disabled = true
+    btn.textContent = 'Inserting…'
+
+    const res = await api('POST', `/api/drive/items/${item.drive_item_id}/attach-to-note`, {
+        note_id: note.note_id,
+        append: false,
+    })
+    if (!res.ok) {
+        alert(await apiError(res))
+        btn.disabled = false
+        btn.textContent = 'Insert into Note'
+        return
+    }
+
+    const { data } = (await res.json()) as { data: { markdown?: string } }
+    const cursor = driveBrowser.insertCursor
+    closeDriveModal()
+
+    if (data?.markdown) {
+        const input = el<HTMLTextAreaElement>('#note-editor-input')
+        if (window.D11NotesEditorShortcuts?.insertAtCursor) {
+            window.D11NotesEditorShortcuts.insertAtCursor(`\n${data.markdown}\n`, input, cursor)
+        } else {
+            const cur = getEditorContent()
+            setEditorContent(cur ? `${cur}\n\n${data.markdown}` : data.markdown)
+        }
+        scheduleContentSave()
+    }
+
+    await loadAttachments(note.note_id)
+    renderNotesList()
 }
 
 // ── Event Wiring ──────────────────────────────────────────────────────────────
@@ -964,39 +1301,66 @@ function bindEvents(): void {
         }
     })
 
-    // Drive modal
+    // Drive browser & preview modal
     const modalDrive = el<HTMLElement>('#modal-drive')
     const driveSearch = el<HTMLInputElement>('#drive-search')
-    el('#btn-attach-drive').addEventListener('click', () => {
-        driveSearch.value = ''
-        modalDrive.classList.remove('hidden')
-        void loadDrivePicker('')
-        driveSearch.focus()
+    el('#btn-attach-drive').addEventListener('click', openDriveModal)
+    el('#btn-toolbar-drive').addEventListener('click', openDriveModal)
+    el('#btn-close-drive').addEventListener('click', closeDriveModal)
+    modalDrive.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeDriveModal()
     })
-    el('#btn-close-drive').addEventListener('click', () => modalDrive.classList.add('hidden'))
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !modalDrive.classList.contains('hidden')) {
+            closeDriveModal()
+        }
+    })
     driveSearch.addEventListener('input', () => {
+        driveBrowser.searchQuery = driveSearch.value
+        driveBrowser.selected = null
+        resetDrivePreview()
         if (driveSearchTimer) clearTimeout(driveSearchTimer)
-        driveSearchTimer = setTimeout(() => { void loadDrivePicker(driveSearch.value) }, 250)
+        driveSearchTimer = setTimeout(() => { void loadDriveBrowser() }, 250)
     })
-    el('#drive-picker-list').addEventListener('click', async (e) => {
-        const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-drive-attach]')
-        const note = activeNote()
-        if (!btn || !note) return
-        btn.disabled = true
-        btn.textContent = 'Attaching…'
-        const res = await api('POST', `/api/drive/items/${btn.dataset.driveAttach}/attach-to-note`, {
-            note_id: note.note_id,
-        })
-        if (!res.ok) {
-            alert(await apiError(res))
-            btn.disabled = false
-            btn.textContent = 'Attach'
+    el('#drive-breadcrumbs').addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-drive-crumb]')
+        if (!btn) return
+        const idx = Number(btn.dataset.driveCrumb)
+        if (!Number.isInteger(idx) || idx < 0 || idx >= driveBrowser.path.length) return
+        driveBrowser.path = driveBrowser.path.slice(0, idx + 1)
+        driveBrowser.parentId = driveBrowser.path[idx]!.id
+        driveBrowser.selected = null
+        resetDrivePreview()
+        void loadDriveBrowser()
+    })
+    el('#drive-picker-list').addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-drive-item]')
+        if (!btn) return
+        const id = Number(btn.dataset.driveItem)
+        const item = driveBrowser.items.find((it) => it.drive_item_id === id)
+        if (!item) return
+        if (item.kind === 'folder') {
+            driveBrowser.parentId = item.drive_item_id
+            driveBrowser.path.push({ id: item.drive_item_id, name: item.display_name })
+            driveBrowser.searchQuery = ''
+            driveSearch.value = ''
+            driveBrowser.selected = null
+            resetDrivePreview()
+            void loadDriveBrowser()
             return
         }
-        modalDrive.classList.add('hidden')
-        await loadAttachments(note.note_id)
-        renderNotesList()
+        void previewDriveItem(item)
     })
+    el('#drive-picker-list').addEventListener('dblclick', (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-drive-item]')
+        if (!btn || btn.dataset.driveKind !== 'file') return
+        const id = Number(btn.dataset.driveItem)
+        const item = driveBrowser.items.find((it) => it.drive_item_id === id)
+        if (!item) return
+        driveBrowser.selected = item
+        void insertSelectedDriveItem()
+    })
+    el('#btn-drive-insert').addEventListener('click', () => { void insertSelectedDriveItem() })
 
     // Blog panel
     el('#btn-toggle-blog').addEventListener('click', () => {

@@ -537,7 +537,7 @@ drive.post('/items/:id/attach-to-note', async (c) => {
     const driveItem = await getDriveItemById(c.env.DB, user.id, id)
     if (!driveItem || driveItem.kind !== 'file') return c.json({ error: 'File not found' }, 404)
 
-    let body: { note_id?: number }
+    let body: { note_id?: number; append?: boolean }
     try {
         body = await c.req.json()
     } catch {
@@ -599,15 +599,17 @@ drive.post('/items/:id/attach-to-note', async (c) => {
         attachment.content_type || 'application/octet-stream',
         permalinkUrl,
     )
-    const updatedNote = await appendAttachmentMarkdownToNote(c.env.DB, {
-        user_id: user.id,
-        note_id: noteId,
-        markdown,
-    })
+    const updatedNote = body.append === false
+        ? null
+        : await appendAttachmentMarkdownToNote(c.env.DB, {
+            user_id: user.id,
+            note_id: noteId,
+            markdown,
+        })
 
     return c.json({
         data: { note_id: noteId, attachment_id: link.attachment_id, markdown },
-        note: updatedNote,
+        ...(updatedNote ? { note: updatedNote } : {}),
     })
 })
 
