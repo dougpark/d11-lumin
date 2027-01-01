@@ -338,6 +338,16 @@
                                 class="text-xs font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray hover:border-g-blue hover:text-g-blue transition-colors">
                                 Files <span id="attachments-badge" class="ml-0.5 text-[11px]">0</span>
                             </button>
+                            <button id="btn-note-camera" type="button" aria-label="Take photo" title="Take photo"
+                                class="md:hidden inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray hover:border-g-blue hover:text-g-blue transition-colors">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M4 8a2 2 0 012-2h1.17a2 2 0 001.66-.89l.94-1.41A2 2 0 0111.5 3h1a2 2 0 011.73.99l.94 1.41A2 2 0 0016.83 6H18a2 2 0 012 2v10a2 2 0 01-2 2H6a2 2 0 01-2-2V8z" />
+                                    <circle cx="12" cy="13" r="3.25" stroke-width="2" />
+                                </svg>
+                                <span>Photo</span>
+                            </button>
+                            <input id="note-camera-input" type="file" accept="image/*" capture="environment" class="hidden">
                             <button id="btn-toolbar-drive" type="button"
                                 class="text-xs font-medium px-2.5 py-1 rounded-full border border-g-border text-g-gray hover:border-g-blue hover:text-g-blue transition-colors"
                                 title="Browse Lumin Drive and insert image or file link">

@@ -660,7 +660,11 @@ function renderAttachmentsList(): void {
     `).join('')
 }
 
-async function uploadAttachmentFiles(files: FileList | File[], insertIntoEditor = false): Promise<void> {
+async function uploadAttachmentFiles(
+    files: FileList | File[],
+    insertIntoEditor = false,
+    initialCursor?: unknown,
+): Promise<void> {
     const note = activeNote()
     if (!note || !files.length) return
 
@@ -668,27 +672,47 @@ async function uploadAttachmentFiles(files: FileList | File[], insertIntoEditor 
     statusEl.classList.remove('hidden')
 
     const input = el<HTMLTextAreaElement>('#note-editor-input')
-    const cursor = insertIntoEditor ? window.D11NotesEditorShortcuts?.getCursor?.(input) : null
+    let cursor = insertIntoEditor
+        ? (initialCursor ?? window.D11NotesEditorShortcuts?.getCursor?.(input) ?? null)
+        : null
+    let insertedAny = false
 
     for (const file of Array.from(files)) {
         statusEl.textContent = `Uploading ${file.name}…`
+        setSaveStatus('Uploading…', 'saving')
         const form = new FormData()
         form.append('file', file)
         const res = await fetch(`/api/notes/${note.note_id}/attachments`, { method: 'POST', body: form })
         if (!res.ok) {
-            statusEl.textContent = `Upload failed: ${await apiError(res)}`
+            const message = `Upload failed: ${await apiError(res)}`
+            statusEl.textContent = message
+            setSaveStatus('Upload failed', 'error')
+            if (!state.attachmentsOpen) alert(message)
             return
         }
         const { data } = (await res.json()) as { data: NoteAttachment }
         if (insertIntoEditor && data.markdown) {
-            window.D11NotesEditorShortcuts?.insertAtCursor?.(`\n${data.markdown}\n`, input, cursor)
+            const nextCursor = cursor
+                ? window.D11NotesEditorShortcuts?.insertAtCursor?.(`\n${data.markdown}\n`, input, cursor)
+                : null
+            if (nextCursor) {
+                cursor = nextCursor
+            } else {
+                const cur = getEditorContent()
+                setEditorContent(cur ? `${cur}\n\n${data.markdown}\n` : `${data.markdown}\n`)
+            }
+            insertedAny = true
             scheduleContentSave()
         }
     }
 
     statusEl.classList.add('hidden')
+    if (!insertedAny) setSaveStatus('Saved')
     await loadAttachments(note.note_id)
     renderNotesList()
+    if (insertedAny && state.previewMode) {
+        applyPreviewMode()
+    }
 }
 
 const PASTED_URL_RE = /^https?:\/\/\S+$/i
@@ -1339,6 +1363,25 @@ function bindEvents(): void {
         if (fileInput.files?.length) {
             void uploadAttachmentFiles(fileInput.files, false)
             fileInput.value = ''
+        }
+    })
+
+    // Mobile direct camera photo upload + insert into note
+    const cameraInput = el<HTMLInputElement>('#note-camera-input')
+    let cameraInsertCursor: unknown = null
+    el('#btn-note-camera').addEventListener('click', () => {
+        if (!activeNote()) return
+        const input = el<HTMLTextAreaElement>('#note-editor-input')
+        cameraInsertCursor = window.D11NotesEditorShortcuts?.getCursor?.(input) ?? null
+        cameraInput.click()
+    })
+    cameraInput.addEventListener('change', () => {
+        const files = cameraInput.files
+        const cursor = cameraInsertCursor
+        cameraInsertCursor = null
+        if (files?.length) {
+            void uploadAttachmentFiles(files, true, cursor)
+            cameraInput.value = ''
         }
     })
 
