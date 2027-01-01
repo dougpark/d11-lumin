@@ -182,7 +182,7 @@ function toAttachmentView(row: RawChatAttachmentRow): ChatAttachmentView {
         filename: row.filename,
         content_type: row.content_type,
         size: row.size,
-        url: `/api/chat/attachments/${row.id}`,
+        url: `/api/chat/attachments/${row.id}?inline=1`,
         download_url: `/api/chat/attachments/${row.id}?download=1`,
         created_at: row.created_at,
     }

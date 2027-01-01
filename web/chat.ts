@@ -442,7 +442,7 @@ function renderMessageAttachments(msg: ChatMessage, isOwn: boolean): string {
                 ${images.map((att) => `
                     <button type="button" data-open-att-msg="${msg.id}" data-open-att-id="${att.id}"
                         class="block overflow-hidden rounded-[14px] bg-black/5 focus:outline-none focus:ring-2 focus:ring-[#007AFF] ${images.length > 1 ? 'aspect-square' : ''}">
-                        <img src="${escHtml(att.url)}" alt="${escHtml(att.filename)}" loading="lazy"
+                        <img src="${escHtml(att.url)}" alt="${escHtml(att.filename)}"
                             class="${images.length > 1 ? 'w-full h-full object-cover' : 'max-h-72 max-w-full object-cover'} block cursor-zoom-in">
                     </button>`).join('')}
             </div>`)
@@ -699,7 +699,18 @@ function renderMessages(): void {
     listEl.innerHTML = chunks.join('')
 }
 
+function messagesSignature(msgs: ChatMessage[]): string {
+    return msgs.map((m) => {
+        const attSig = (m.attachments || []).map((a) => a.id).join(',')
+        const repSig = (m.replies || []).map((r) =>
+            `${r.id}:${r.upvotes}:${r.downvotes}:${r.user_vote ?? 0}:${r.is_hidden}:${(r.attachments || []).map((a) => a.id).join(',')}`,
+        ).join(';')
+        return `${m.id}:${m.upvotes}:${m.downvotes}:${m.user_vote ?? 0}:${m.is_hidden}:${attSig}[${repSig}]`
+    }).join('|')
+}
+
 function scrollToBottom(force = false): void {
+    if (force) state.stickToBottom = true
     if (!force && !state.stickToBottom) return
     const scroller = el<HTMLElement>('#messages-scroll')
     requestAnimationFrame(() => {
@@ -820,6 +831,10 @@ async function loadMessages(opts: { silent?: boolean; forceScrollBottom?: boolea
             return
         }
 
+        // Avoid tearing down DOM & resetting image heights/scroll on silent polls when nothing changed
+        const prevSig = messagesSignature(state.messages)
+        const nextSig = messagesSignature(fetched)
+
         state.messages = fetched
         state.newMessageCount = 0
         updateNewMessagesBadge()
@@ -831,16 +846,23 @@ async function loadMessages(opts: { silent?: boolean; forceScrollBottom?: boolea
         }
 
         // Clear AI processing indicator once reply lands
+        let aiCleared = false
         if (state.aiProcessing && state.currentChannel === 'ai' && state.messages.length > 0) {
             const last = state.messages[state.messages.length - 1]
             if (last?.replies?.length) {
                 state.aiProcessing = false
+                aiCleared = true
                 if (aiTimeout) { clearTimeout(aiTimeout); aiTimeout = null }
             }
         }
 
-        renderMessages()
         el<HTMLElement>('#status-text').textContent = `${state.totalMessages} message${state.totalMessages === 1 ? '' : 's'}`
+
+        if (silent && !forceScrollBottom && !aiCleared && prevSig === nextSig) {
+            return
+        }
+
+        renderMessages()
 
         if (focusReplyId !== null) {
             const restored = document.querySelector<HTMLTextAreaElement>(`[data-reply-input="${focusReplyId}"]`)
@@ -1050,6 +1072,13 @@ function bindEvents(): void {
 
     // Delegated message interactions (vote, reply, moderate, voter popover)
     const messagesList = el<HTMLElement>('#messages-list')
+
+    // Keep scrolled to bottom when attachment images finish loading
+    messagesList.addEventListener('load', (e) => {
+        if ((e.target as HTMLElement)?.tagName === 'IMG' && state.stickToBottom) {
+            scrollToBottom(false)
+        }
+    }, true)
 
     messagesList.addEventListener('click', async (e) => {
         const target = e.target as HTMLElement

@@ -323,10 +323,11 @@ chat.get('/attachments/:id', async (c) => {
 
     const forceDownload = c.req.query('download') === '1'
     const safeFilename = sanitizeFilename(att.filename)
+    const isPdf = (att.content_type || '').toLowerCase().includes('pdf')
     c.header('Content-Type', att.content_type || 'application/octet-stream')
     c.header('Content-Length', String(att.size ?? 0))
     c.header('Content-Disposition', `${forceDownload ? 'attachment' : 'inline'}; filename="${safeFilename}"`)
-    c.header('Cache-Control', 'private, max-age=31536000, immutable')
+    c.header('Cache-Control', isPdf || forceDownload ? 'no-store' : 'private, max-age=86400')
     c.header('X-Content-Type-Options', 'nosniff')
     return c.body(object.body)
 })
