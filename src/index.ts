@@ -1594,6 +1594,14 @@ app.delete('/api/admin/users/:id', authMiddleware, async (c) => {
     return c.json({ error: 'You cannot delete your own account' }, 400)
   }
 
+  const targetUser = await c.env.DB.prepare(
+    `SELECT slug_prefix FROM users WHERE id = ? LIMIT 1`
+  ).bind(targetId).first<{ slug_prefix: string }>()
+  if (!targetUser) return c.json({ error: 'User not found' }, 404)
+  if (targetUser.slug_prefix === 'lumin-ai') {
+    return c.json({ error: 'Cannot delete the Lumin AI system account' }, 400)
+  }
+
   // attachments.owner_user_id was added via ALTER TABLE without ON DELETE CASCADE,
   // so remove the user's attachments first (and clean up their R2 objects).
   const { results: userAttachments } = await c.env.DB.prepare(

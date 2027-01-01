@@ -94,8 +94,8 @@ export async function getMessageById(db: D1Database, id: number): Promise<RawMes
         .prepare(
             `SELECT c.id, c.channel_id, ch.slug AS channel_slug, c.user_id, c.parent_id, c.content,
                     c.upvotes, c.downvotes, c.reported, c.is_hidden, c.created_at,
-                    CASE WHEN ch.slug = 'ai' AND c.user_id = 1 THEN 'Lumin AI' ELSE u.full_name END AS user_full_name,
-                    CASE WHEN ch.slug = 'ai' AND c.user_id = 1 THEN 'lumin-ai' ELSE u.slug_prefix END AS user_slug_prefix,
+                    CASE WHEN u.slug_prefix = 'lumin-ai' OR (ch.slug = 'ai' AND c.user_id = 1 AND c.parent_id IS NOT NULL) THEN 'Lumin AI' ELSE u.full_name END AS user_full_name,
+                    CASE WHEN u.slug_prefix = 'lumin-ai' OR (ch.slug = 'ai' AND c.user_id = 1 AND c.parent_id IS NOT NULL) THEN 'lumin-ai' ELSE u.slug_prefix END AS user_slug_prefix,
                     u.is_admin AS user_is_admin,
                     0 AS user_vote
              FROM chats c
@@ -211,9 +211,9 @@ export async function listMessages(
     const listSql = `
         SELECT c.id, c.channel_id, ch.slug AS channel_slug, c.user_id, c.parent_id, c.content,
                c.upvotes, c.downvotes, c.reported, c.is_hidden, c.created_at,
-             CASE WHEN ch.slug = 'ai' AND c.user_id = 1 THEN 'Lumin AI' ELSE u.full_name END AS user_full_name,
-             CASE WHEN ch.slug = 'ai' AND c.user_id = 1 THEN 'lumin-ai' ELSE u.slug_prefix END AS user_slug_prefix,
-             u.is_admin AS user_is_admin,
+               CASE WHEN u.slug_prefix = 'lumin-ai' THEN 'Lumin AI' ELSE u.full_name END AS user_full_name,
+               CASE WHEN u.slug_prefix = 'lumin-ai' THEN 'lumin-ai' ELSE u.slug_prefix END AS user_slug_prefix,
+               u.is_admin AS user_is_admin,
                COALESCE(cv.vote, 0) AS user_vote
                ${selectRank}
         ${from}
@@ -253,8 +253,8 @@ export async function listMessages(
         .prepare(
             `SELECT c.id, c.channel_id, ch.slug AS channel_slug, c.user_id, c.parent_id, c.content,
                     c.upvotes, c.downvotes, c.reported, c.is_hidden, c.created_at,
-                    CASE WHEN ch.slug = 'ai' AND c.user_id = 1 THEN 'Lumin AI' ELSE u.full_name END AS user_full_name,
-                    CASE WHEN ch.slug = 'ai' AND c.user_id = 1 THEN 'lumin-ai' ELSE u.slug_prefix END AS user_slug_prefix,
+                    CASE WHEN u.slug_prefix = 'lumin-ai' OR (ch.slug = 'ai' AND c.user_id = 1) THEN 'Lumin AI' ELSE u.full_name END AS user_full_name,
+                    CASE WHEN u.slug_prefix = 'lumin-ai' OR (ch.slug = 'ai' AND c.user_id = 1) THEN 'lumin-ai' ELSE u.slug_prefix END AS user_slug_prefix,
                     u.is_admin AS user_is_admin,
                     COALESCE(cv.vote, 0) AS user_vote
              FROM chats c
@@ -362,8 +362,8 @@ export async function listReportedMessages(db: D1Database): Promise<ChatMessageV
         .prepare(
             `SELECT c.id, c.channel_id, ch.slug AS channel_slug, c.user_id, c.parent_id, c.content,
                     c.upvotes, c.downvotes, c.reported, c.is_hidden, c.created_at,
-                    CASE WHEN ch.slug = 'ai' AND c.user_id = 1 THEN 'Lumin AI' ELSE u.full_name END AS user_full_name,
-                    CASE WHEN ch.slug = 'ai' AND c.user_id = 1 THEN 'lumin-ai' ELSE u.slug_prefix END AS user_slug_prefix,
+                    CASE WHEN u.slug_prefix = 'lumin-ai' OR (ch.slug = 'ai' AND c.user_id = 1 AND c.parent_id IS NOT NULL) THEN 'Lumin AI' ELSE u.full_name END AS user_full_name,
+                    CASE WHEN u.slug_prefix = 'lumin-ai' OR (ch.slug = 'ai' AND c.user_id = 1 AND c.parent_id IS NOT NULL) THEN 'lumin-ai' ELSE u.slug_prefix END AS user_slug_prefix,
                     u.is_admin AS user_is_admin,
                     0 AS user_vote
              FROM chats c
@@ -385,6 +385,32 @@ export async function setMessageHidden(db: D1Database, input: { chat_id: number;
     return (result.meta.changes ?? 0) > 0
 }
 
+const AI_USER_SLUG = 'lumin-ai'
+const AI_USER_TOKEN_HASH = 'system:lumin-ai:disabled'
+
+async function ensureAiUserId(db: D1Database): Promise<number> {
+    const existing = await db
+        .prepare('SELECT id FROM users WHERE slug_prefix = ? LIMIT 1')
+        .bind(AI_USER_SLUG)
+        .first<{ id: number }>()
+    if (existing) return existing.id
+
+    await db
+        .prepare(
+            `INSERT OR IGNORE INTO users (token_hash, slug_prefix, full_name, is_admin)
+             VALUES (?, ?, 'Lumin AI', 0)`
+        )
+        .bind(AI_USER_TOKEN_HASH, AI_USER_SLUG)
+        .run()
+
+    const created = await db
+        .prepare('SELECT id FROM users WHERE slug_prefix = ? LIMIT 1')
+        .bind(AI_USER_SLUG)
+        .first<{ id: number }>()
+    if (!created) throw new Error('Failed to ensure Lumin AI system user')
+    return created.id
+}
+
 export async function createAiMessage(db: D1Database, input: {
     channel_id: number
     parent_id: number
@@ -402,14 +428,15 @@ export async function createAiMessage(db: D1Database, input: {
     if (!parent) throw new Error('Parent message not found')
     if (parent.channel_id !== input.channel_id) throw new Error('Parent is in a different channel')
 
-    // Create AI message as a reply to the user's message
-    // We use user_id = 1 as a placeholder for "AI Assistant" — adjust if you have a dedicated AI user
+    const aiUserId = await ensureAiUserId(db)
+
+    // Create AI message as a reply to the user's message under the dedicated lumin-ai user
     const result = await db
         .prepare(
             `INSERT INTO chats (channel_id, user_id, parent_id, content)
              VALUES (?, ?, ?, ?)`
         )
-        .bind(input.channel_id, 1, input.parent_id, content)
+        .bind(input.channel_id, aiUserId, input.parent_id, content)
         .run()
 
     return Number(result.meta.last_row_id)

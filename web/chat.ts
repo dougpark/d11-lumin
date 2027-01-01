@@ -487,10 +487,20 @@ async function loadMessages(opts: { silent?: boolean; forceScrollBottom?: boolea
 
         // If user is scrolled up during a background poll, show badge instead of jumping
         if (silent && !state.stickToBottom && !forceScrollBottom && state.messages.length > 0) {
-            const existingIds = new Set(state.messages.map((m) => m.id))
-            const incoming = fetched.filter((m) => !existingIds.has(m.id))
-            if (incoming.length > 0) {
-                state.newMessageCount += incoming.length
+            const existingIds = new Set<number | string>()
+            for (const m of state.messages) {
+                existingIds.add(m.id)
+                for (const r of m.replies || []) existingIds.add(r.id)
+            }
+            let incomingCount = 0
+            for (const m of fetched) {
+                if (!existingIds.has(m.id)) incomingCount++
+                for (const r of m.replies || []) {
+                    if (!existingIds.has(r.id)) incomingCount++
+                }
+            }
+            if (incomingCount > 0) {
+                state.newMessageCount = incomingCount
                 updateNewMessagesBadge()
             }
             el<HTMLElement>('#status-text').textContent = `${state.totalMessages} message${state.totalMessages === 1 ? '' : 's'}`
