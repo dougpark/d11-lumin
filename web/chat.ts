@@ -1,5 +1,6 @@
 import { api, apiError } from './lib/api.ts'
 import { escHtml, qs } from './lib/dom.ts'
+import { openLightbox, type LightboxItem } from './lib/lightbox.ts'
 import { applyUserToHeader, initSuiteMenu, requireUser, type CurrentUser } from './lib/session.ts'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -8,6 +9,24 @@ type ChatChannel = {
     id: number
     name: string
     slug: string
+}
+
+type ChatAttachment = {
+    id: number | string
+    chat_id?: number | string
+    filename: string
+    content_type: string
+    size: number
+    url: string
+    download_url: string
+    created_at?: string
+}
+
+type PendingAttachment = {
+    id: string
+    file: File
+    previewUrl: string | null
+    isImage: boolean
 }
 
 type ChatMessage = {
@@ -27,6 +46,7 @@ type ChatMessage = {
     user_slug_prefix: string
     user_is_admin?: number
     user_vote?: -1 | 0 | 1
+    attachments?: ChatAttachment[]
     replies: ChatMessage[]
 }
 
@@ -66,6 +86,8 @@ const state = {
     openReplyId: null as number | null,
     activeMsgId: null as number | null,
     replyDrafts: {} as Record<number, string>,
+    pendingFiles: [] as PendingAttachment[],
+    sending: false,
     aiProcessing: false,
     mobileSearchOpen: false,
     channelsCollapsed: localStorage.getItem('lumin_chat_channels_collapsed') === '1',
@@ -140,10 +162,168 @@ function formatShortDateTime(iso: string): string {
     return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
+const MAX_ATTACHMENTS_PER_MESSAGE = 4
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+const IMAGE_RESIZE_MAX_PX = 1600
+const IMAGE_COMPRESS_THRESHOLD_BYTES = 800_000
+
+function isImageAttachment(ct?: string | null, name?: string | null): boolean {
+    const base = (ct || '').split(';')[0]?.toLowerCase().trim() ?? ''
+    if (base === 'image/jpeg' || base === 'image/png' || base === 'image/webp' || base === 'image/gif' || base === 'image/avif') {
+        return true
+    }
+    return !base && /\.(jpe?g|png|webp|gif|avif)$/i.test(name || '')
+}
+
+function isPdfAttachment(ct?: string | null, name?: string | null): boolean {
+    const base = (ct || '').split(';')[0]?.toLowerCase().trim() ?? ''
+    return base === 'application/pdf' || /\.pdf$/i.test(name || '')
+}
+
+function isAllowedClientFile(file: File): boolean {
+    const base = (file.type || '').split(';')[0]?.toLowerCase().trim() ?? ''
+    if (base === 'image/svg+xml' || base === 'text/html') return false
+    if (base.startsWith('image/') || base === 'application/pdf') return true
+    return /\.(jpe?g|png|webp|gif|avif|heic|heif|pdf)$/i.test(file.name || '')
+}
+
+function formatBytes(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+async function prepareAttachmentFile(file: File): Promise<File> {
+    const base = (file.type || '').split(';')[0]?.toLowerCase().trim() ?? ''
+    if (base === 'application/pdf' || base === 'image/gif' || /\.pdf$|\.gif$/i.test(file.name || '')) {
+        return file
+    }
+    if (!base.startsWith('image/') && !/\.(jpe?g|png|webp|avif|heic|heif)$/i.test(file.name || '')) {
+        return file
+    }
+
+    try {
+        const bitmap = await createImageBitmap(file)
+        const { width, height } = bitmap
+        const needsResize = width > IMAGE_RESIZE_MAX_PX || height > IMAGE_RESIZE_MAX_PX
+        const needsConvert = base === 'image/heic' || base === 'image/heif' || !base
+        const needsCompress = file.size > IMAGE_COMPRESS_THRESHOLD_BYTES
+
+        if (!needsResize && !needsConvert && !needsCompress) {
+            bitmap.close()
+            return file
+        }
+
+        const scale = needsResize ? Math.min(IMAGE_RESIZE_MAX_PX / width, IMAGE_RESIZE_MAX_PX / height) : 1
+        const targetW = Math.max(1, Math.round(width * scale))
+        const targetH = Math.max(1, Math.round(height * scale))
+
+        const canvas = document.createElement('canvas')
+        canvas.width = targetW
+        canvas.height = targetH
+        const ctx = canvas.getContext('2d')
+        if (!ctx) {
+            bitmap.close()
+            return file
+        }
+        ctx.drawImage(bitmap, 0, 0, targetW, targetH)
+        bitmap.close()
+
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82))
+        if (!blob) return file
+        // Keep original if JPEG conversion didn't shrink a non-HEIC file that wasn't resized
+        if (!needsResize && !needsConvert && blob.size >= file.size) return file
+
+        const stem = (file.name || 'photo').replace(/\.[^.]+$/, '')
+        return new File([blob], `${stem}.jpg`, { type: 'image/jpeg', lastModified: file.lastModified })
+    } catch {
+        return file
+    }
+}
+
+function renderPendingAttachments(): void {
+    const strip = el<HTMLElement>('#pending-attachments')
+    if (state.pendingFiles.length === 0) {
+        strip.classList.add('hidden')
+        strip.innerHTML = ''
+        syncSendButton()
+        return
+    }
+
+    strip.classList.remove('hidden')
+    strip.innerHTML = state.pendingFiles.map((item) => {
+        if (item.isImage && item.previewUrl) {
+            return `
+                <div class="relative w-16 h-16 rounded-[12px] overflow-hidden border border-g-border/80 bg-[#F5F5F7] flex-shrink-0">
+                    <img src="${item.previewUrl}" alt="${escHtml(item.file.name)}" class="w-full h-full object-cover">
+                    <button type="button" data-remove-pending="${item.id}" aria-label="Remove attachment"
+                        class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/65 hover:bg-black/80 text-white text-xs leading-none inline-flex items-center justify-center">×</button>
+                </div>`
+        }
+        return `
+            <div class="relative inline-flex items-center gap-2 bg-[#F5F5F7] border border-g-border/80 rounded-[12px] pl-2.5 pr-7 py-1.5 max-w-[200px]">
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-600 flex-shrink-0">PDF</span>
+                <div class="min-w-0">
+                    <p class="text-xs font-medium text-g-black truncate">${escHtml(item.file.name)}</p>
+                    <p class="text-[10px] text-g-gray">${escHtml(formatBytes(item.file.size))}</p>
+                </div>
+                <button type="button" data-remove-pending="${item.id}" aria-label="Remove attachment"
+                    class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/15 hover:bg-black/30 text-g-black text-xs leading-none inline-flex items-center justify-center">×</button>
+            </div>`
+    }).join('')
+    syncSendButton()
+}
+
+function addPendingFiles(fileList: FileList | File[]): void {
+    const incoming = Array.from(fileList)
+    if (!incoming.length) return
+
+    for (const file of incoming) {
+        if (state.pendingFiles.length >= MAX_ATTACHMENTS_PER_MESSAGE) {
+            alert(`You can attach up to ${MAX_ATTACHMENTS_PER_MESSAGE} files per message.`)
+            break
+        }
+        if (!isAllowedClientFile(file)) {
+            alert(`"${file.name || 'File'}" is not supported. Only images and PDFs are allowed.`)
+            continue
+        }
+        if (file.size > MAX_ATTACHMENT_BYTES && !file.type.startsWith('image/')) {
+            alert(`"${file.name}" exceeds the 10 MB limit.`)
+            continue
+        }
+        const isImage = !isPdfAttachment(file.type, file.name)
+        state.pendingFiles.push({
+            id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            file,
+            previewUrl: isImage ? URL.createObjectURL(file) : null,
+            isImage,
+        })
+    }
+    renderPendingAttachments()
+}
+
+function removePendingFile(id: string): void {
+    const idx = state.pendingFiles.findIndex((p) => p.id === id)
+    if (idx === -1) return
+    const [removed] = state.pendingFiles.splice(idx, 1)
+    if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl)
+    renderPendingAttachments()
+}
+
+function clearPendingFiles(revokeUrls = true): void {
+    if (revokeUrls) {
+        for (const item of state.pendingFiles) {
+            if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
+        }
+    }
+    state.pendingFiles = []
+    renderPendingAttachments()
+}
+
 function syncSendButton(): void {
     const input = el<HTMLTextAreaElement>('#message-input')
     const btn = el<HTMLButtonElement>('#btn-send')
-    btn.disabled = input.value.trim().length === 0
+    btn.disabled = state.sending || (input.value.trim().length === 0 && state.pendingFiles.length === 0)
 }
 
 function syncUrlState(): void {
@@ -247,6 +427,77 @@ function renderTapbacks(msg: ChatMessage, isOwn: boolean): string {
     return `<div class="absolute -top-2.5 ${isOwn ? '-left-1.5' : '-right-1.5'} z-10 flex items-center gap-0.5">${parts.join('')}</div>`
 }
 
+function renderMessageAttachments(msg: ChatMessage, isOwn: boolean): string {
+    const atts = msg.attachments || []
+    if (!atts.length) return ''
+
+    const images = atts.filter((a) => isImageAttachment(a.content_type, a.filename))
+    const files = atts.filter((a) => !isImageAttachment(a.content_type, a.filename))
+    const parts: string[] = []
+
+    if (images.length > 0) {
+        const gridCls = images.length > 1 ? 'grid grid-cols-2 gap-1' : 'flex'
+        parts.push(`
+            <div class="${gridCls}">
+                ${images.map((att) => `
+                    <button type="button" data-open-att-msg="${msg.id}" data-open-att-id="${att.id}"
+                        class="block overflow-hidden rounded-[14px] bg-black/5 focus:outline-none focus:ring-2 focus:ring-[#007AFF] ${images.length > 1 ? 'aspect-square' : ''}">
+                        <img src="${escHtml(att.url)}" alt="${escHtml(att.filename)}" loading="lazy"
+                            class="${images.length > 1 ? 'w-full h-full object-cover' : 'max-h-72 max-w-full object-cover'} block cursor-zoom-in">
+                    </button>`).join('')}
+            </div>`)
+    }
+
+    if (files.length > 0) {
+        parts.push(`
+            <div class="space-y-1 ${images.length > 0 ? 'mt-1.5' : ''}">
+                ${files.map((att) => `
+                    <button type="button" data-open-att-msg="${msg.id}" data-open-att-id="${att.id}"
+                        class="w-full flex items-center gap-2.5 text-left rounded-[12px] px-3 py-2 transition-colors ${
+                            isOwn
+                                ? 'bg-white/15 hover:bg-white/25 text-white'
+                                : 'bg-white/80 hover:bg-white text-g-black border border-g-border/70'
+                        }">
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded flex-shrink-0 ${
+                            isOwn ? 'bg-white/25 text-white' : 'bg-red-100 text-red-600'
+                        }">PDF</span>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xs font-medium truncate">${escHtml(att.filename)}</div>
+                            <div class="text-[10px] ${isOwn ? 'text-white/80' : 'text-g-gray'}">${escHtml(formatBytes(att.size))}</div>
+                        </div>
+                    </button>`).join('')}
+            </div>`)
+    }
+
+    return parts.join('')
+}
+
+function findMessageById(id: number | string): ChatMessage | null {
+    for (const m of state.messages) {
+        if (String(m.id) === String(id)) return m
+        for (const r of m.replies || []) {
+            if (String(r.id) === String(id)) return r
+        }
+    }
+    return null
+}
+
+function openMessageAttachmentInLightbox(msgId: string, attId: string): void {
+    const msg = findMessageById(msgId)
+    const atts = msg?.attachments || []
+    if (!atts.length) return
+    const items: LightboxItem[] = atts.map((att) => ({
+        title: att.filename,
+        filename: att.filename,
+        contentType: att.content_type,
+        size: att.size,
+        inlineUrl: att.url,
+        downloadUrl: att.download_url,
+    }))
+    const startIdx = Math.max(0, atts.findIndex((a) => String(a.id) === String(attId)))
+    openLightbox(items, startIdx)
+}
+
 function renderActionButtons(msg: ChatMessage, isAdmin: boolean, includeReply: boolean): string {
     return `
         <button type="button" data-vote="1" data-id="${msg.id}" title="Upvote"
@@ -281,7 +532,8 @@ function renderReply(reply: ChatMessage): string {
                         <span class="text-[11px] font-semibold text-g-black/85">${escHtml(reply.user_full_name || reply.user_slug_prefix)}</span>
                         ${isAi ? '<span class="text-[9px] font-semibold px-1.5 py-0.2 rounded-full bg-purple-100/90 text-purple-700">AI</span>' : ''}
                     </div>
-                    <div class="text-[15px] sm:text-sm whitespace-pre-wrap break-words leading-snug">${linkifyUrls(reply.content)}</div>
+                    ${reply.attachments?.length ? `<div class="${reply.content ? 'mb-1.5' : ''}">${renderMessageAttachments(reply, false)}</div>` : ''}
+                    ${reply.content ? `<div class="text-[15px] sm:text-sm whitespace-pre-wrap break-words leading-snug">${linkifyUrls(reply.content)}</div>` : ''}
                 </div>
                 ${isPersisted ? `
                     <div class="hidden md:flex items-center gap-0.5 text-[11px] bg-white/95 border border-g-border/80 rounded-full px-1 py-0.5 shadow-xs absolute top-1/2 -translate-y-1/2 left-full ml-1.5 z-10 opacity-0 group-hover/reply:opacity-100 focus-within:opacity-100 transition-opacity whitespace-nowrap">${actionBtns}</div>` : ''}
@@ -380,6 +632,12 @@ function renderMessages(): void {
             : ''
 
         const actionBtns = isPersisted ? renderActionButtons(msg, isAdmin, true) : ''
+        const hasAttachments = (msg.attachments?.length ?? 0) > 0
+        const hasText = msg.content.trim().length > 0
+        const imageOnlyBubble = hasAttachments && !hasText && (msg.attachments || []).every((a) => isImageAttachment(a.content_type, a.filename))
+        const bubbleFrameCls = imageOnlyBubble
+            ? 'rounded-[16px] p-0.5 bg-transparent'
+            : `${bubbleCls} ${hasAttachments ? 'p-1.5' : 'px-3.5 py-1.5'}`
 
         chunks.push(`
             <article class="group/msg ${rowSpacing}">
@@ -389,9 +647,10 @@ function renderMessages(): void {
                     <div class="max-w-[88%] sm:max-w-[76%] min-w-0 flex flex-col ${isOwn ? 'items-end' : 'items-start'}">
                         <div class="relative max-w-full">
                             <div ${isPersisted ? `data-bubble-id="${msg.id}"` : ''} title="${escHtml(formatShortDateTime(msg.created_at))}"
-                                class="relative ${bubbleCls} px-3.5 py-1.5 text-[15px] sm:text-sm leading-snug cursor-pointer md:cursor-auto">
+                                class="relative ${bubbleFrameCls} text-[15px] sm:text-sm leading-snug cursor-pointer md:cursor-auto">
                                 ${renderTapbacks(msg, isOwn)}
-                                <div class="whitespace-pre-wrap break-words">${linkifyUrls(msg.content)}</div>
+                                ${hasAttachments ? renderMessageAttachments(msg, isOwn) : ''}
+                                ${hasText ? `<div class="whitespace-pre-wrap break-words ${hasAttachments ? 'px-2 pt-1.5 pb-0.5' : ''}">${linkifyUrls(msg.content)}</div>` : ''}
                             </div>
                             ${isPersisted ? `
                                 <div class="hidden md:flex items-center gap-0.5 text-[11px] bg-white/95 border border-g-border/80 rounded-full px-1 py-0.5 shadow-xs absolute top-1/2 -translate-y-1/2 ${isOwn ? 'right-full mr-1.5' : 'left-full ml-1.5'} z-10 opacity-0 group-hover/msg:opacity-100 focus-within:opacity-100 transition-opacity whitespace-nowrap">${actionBtns}</div>` : ''}
@@ -617,8 +876,21 @@ function scheduleNextPoll(): void {
 
 // ── Actions ───────────────────────────────────────────────────────────────────
 
-async function postMessage(content: string): Promise<void> {
+async function postMessage(content: string, pending: PendingAttachment[] = []): Promise<void> {
+    if (state.sending) return
+    state.sending = true
+    syncSendButton()
+
     const tempId = `temp-${Date.now()}`
+    const optimisticAttachments: ChatAttachment[] = pending.map((p, idx) => ({
+        id: `${tempId}-att-${idx}`,
+        filename: p.file.name,
+        content_type: p.file.type || (p.isImage ? 'image/jpeg' : 'application/pdf'),
+        size: p.file.size,
+        url: p.previewUrl || '',
+        download_url: p.previewUrl || '',
+    }))
+
     const optimistic: ChatMessage = {
         id: tempId,
         content,
@@ -628,11 +900,12 @@ async function postMessage(content: string): Promise<void> {
         created_at: new Date().toISOString(),
         user_full_name: state.user?.full_name ?? null,
         user_slug_prefix: state.user?.slug_prefix || 'you',
+        attachments: optimisticAttachments,
         replies: [],
     }
 
     state.messages = [...state.messages, optimistic]
-    if (state.currentChannel === 'ai') {
+    if (state.currentChannel === 'ai' && content.length > 0) {
         state.aiProcessing = true
         if (aiTimeout) clearTimeout(aiTimeout)
         aiTimeout = setTimeout(() => {
@@ -645,20 +918,41 @@ async function postMessage(content: string): Promise<void> {
     renderMessages()
     scrollToBottom(true)
 
-    const res = await api('POST', '/api/chat/messages', {
-        channel_slug: state.currentChannel,
-        content,
-    })
-    if (!res.ok) {
-        state.messages = state.messages.filter((m) => m.id !== tempId)
-        state.aiProcessing = false
-        if (aiTimeout) { clearTimeout(aiTimeout); aiTimeout = null }
-        renderMessages()
-        alert(await apiError(res))
-        return
-    }
+    try {
+        let res: Response
+        if (pending.length > 0) {
+            const preparedFiles = await Promise.all(pending.map((p) => prepareAttachmentFile(p.file)))
+            const form = new FormData()
+            form.append('channel_slug', state.currentChannel)
+            form.append('content', content)
+            for (const file of preparedFiles) {
+                form.append('files', file)
+            }
+            res = await fetch('/api/chat/messages', { method: 'POST', body: form })
+        } else {
+            res = await api('POST', '/api/chat/messages', {
+                channel_slug: state.currentChannel,
+                content,
+            })
+        }
 
-    await loadMessages({ silent: true, forceScrollBottom: true })
+        if (!res.ok) {
+            state.messages = state.messages.filter((m) => m.id !== tempId)
+            state.aiProcessing = false
+            if (aiTimeout) { clearTimeout(aiTimeout); aiTimeout = null }
+            renderMessages()
+            alert(await apiError(res))
+            return
+        }
+
+        await loadMessages({ silent: true, forceScrollBottom: true })
+    } finally {
+        for (const p of pending) {
+            if (p.previewUrl) URL.revokeObjectURL(p.previewUrl)
+        }
+        state.sending = false
+        syncSendButton()
+    }
 }
 
 // ── Event Wiring ──────────────────────────────────────────────────────────────
@@ -759,6 +1053,13 @@ function bindEvents(): void {
 
     messagesList.addEventListener('click', async (e) => {
         const target = e.target as HTMLElement
+
+        const attBtn = target.closest<HTMLElement>('[data-open-att-msg]')
+        if (attBtn) {
+            e.stopPropagation()
+            openMessageAttachmentInLightbox(attBtn.dataset.openAttMsg!, attBtn.dataset.openAttId!)
+            return
+        }
 
         const voteCount = target.closest<HTMLElement>('.vote-count')
         if (voteCount) {
@@ -862,13 +1163,88 @@ function bindEvents(): void {
 
     // Composer
     const messageInput = el<HTMLTextAreaElement>('#message-input')
+    const attachMenu = el<HTMLElement>('#attach-menu')
+    const btnAttach = el<HTMLButtonElement>('#btn-attach')
+    const cameraInput = el<HTMLInputElement>('#chat-camera-input')
+    const fileInput = el<HTMLInputElement>('#chat-file-input')
+
+    const closeAttachMenu = () => {
+        attachMenu.classList.add('hidden')
+        btnAttach.setAttribute('aria-expanded', 'false')
+    }
+
+    btnAttach.addEventListener('click', (e) => {
+        e.stopPropagation()
+        const open = attachMenu.classList.toggle('hidden') === false
+        btnAttach.setAttribute('aria-expanded', String(open))
+        if (open) {
+            el<HTMLElement>('#emoji-picker').classList.add('hidden')
+            el<HTMLButtonElement>('#btn-emoji').setAttribute('aria-expanded', 'false')
+        }
+    })
+
+    el('#btn-attach-camera').addEventListener('click', () => {
+        closeAttachMenu()
+        cameraInput.click()
+    })
+
+    el('#btn-attach-files').addEventListener('click', () => {
+        closeAttachMenu()
+        fileInput.click()
+    })
+
+    cameraInput.addEventListener('change', () => {
+        if (cameraInput.files?.length) {
+            addPendingFiles(cameraInput.files)
+            cameraInput.value = ''
+        }
+    })
+
+    fileInput.addEventListener('change', () => {
+        if (fileInput.files?.length) {
+            addPendingFiles(fileInput.files)
+            fileInput.value = ''
+        }
+    })
+
+    el('#pending-attachments').addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-remove-pending]')
+        if (btn?.dataset.removePending) removePendingFile(btn.dataset.removePending)
+    })
+
+    // Paste images directly into composer
+    messageInput.addEventListener('paste', (e) => {
+        const items = Array.from(e.clipboardData?.items || [])
+        const pasted = items
+            .filter((item) => item.kind === 'file' && (item.type.startsWith('image/') || item.type === 'application/pdf'))
+            .map((item) => item.getAsFile())
+            .filter((f): f is File => f !== null)
+        if (pasted.length > 0) {
+            e.preventDefault()
+            addPendingFiles(pasted)
+        }
+    })
+
+    // Drag & drop images/PDFs onto messages or composer
+    const dropTargets = [el<HTMLElement>('#messages-scroll'), el<HTMLElement>('#composer-drop-zone')]
+    for (const zone of dropTargets) {
+        zone.addEventListener('dragover', (e) => { e.preventDefault() })
+        zone.addEventListener('drop', (e) => {
+            e.preventDefault()
+            if (e.dataTransfer?.files?.length) {
+                addPendingFiles(e.dataTransfer.files)
+            }
+        })
+    }
+
     const submitComposer = async () => {
         const content = messageInput.value.trim()
-        if (!content) return
+        const pending = [...state.pendingFiles]
+        if (!content && pending.length === 0) return
         messageInput.value = ''
         messageInput.style.height = 'auto'
-        syncSendButton()
-        await postMessage(content)
+        clearPendingFiles(false) // postMessage will revoke preview URLs after upload
+        await postMessage(content, pending)
     }
 
     el('#composer-form').addEventListener('submit', (e) => {
@@ -921,6 +1297,9 @@ function bindEvents(): void {
         if (!emojiPicker.classList.contains('hidden') && !emojiPicker.contains(e.target as Node) && e.target !== btnEmoji) {
             emojiPicker.classList.add('hidden')
             btnEmoji.setAttribute('aria-expanded', 'false')
+        }
+        if (!attachMenu.classList.contains('hidden') && !attachMenu.contains(e.target as Node) && !btnAttach.contains(e.target as Node)) {
+            closeAttachMenu()
         }
         if (!(e.target as HTMLElement).closest('.vote-count')) {
             hideVoterPopover()

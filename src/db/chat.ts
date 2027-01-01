@@ -3,6 +3,17 @@
 import { toFtsQuery } from '../utils/search.ts'
 import type { ChatChannel } from './types.ts'
 
+export type ChatAttachmentView = {
+    id: number
+    chat_id: number
+    filename: string
+    content_type: string
+    size: number
+    url: string
+    download_url: string
+    created_at: string
+}
+
 export type ChatMessageView = {
     id: number
     channel_id: number
@@ -21,6 +32,7 @@ export type ChatMessageView = {
     user_slug_prefix: string
     user_is_admin: number
     user_vote: -1 | 0 | 1
+    attachments: ChatAttachmentView[]
     replies: ChatMessageView[]
 }
 
@@ -63,9 +75,10 @@ export async function createMessage(db: D1Database, input: {
     user_id: number
     parent_id?: number | null
     content: string
+    has_attachments?: boolean
 }): Promise<number> {
     const content = input.content.trim()
-    if (content.length === 0) throw new Error('Message content is required')
+    if (content.length === 0 && !input.has_attachments) throw new Error('Message content is required')
 
     if (input.parent_id) {
         const parent = await db
@@ -148,6 +161,98 @@ async function getVotersForMessages(
     }
 
     return voters
+}
+
+type RawChatAttachmentRow = {
+    id: number
+    chat_id: number
+    user_id: number
+    filename: string
+    content_type: string
+    size: number
+    r2_key: string
+    created_at: string
+    chat_is_hidden?: number
+}
+
+function toAttachmentView(row: RawChatAttachmentRow): ChatAttachmentView {
+    return {
+        id: row.id,
+        chat_id: row.chat_id,
+        filename: row.filename,
+        content_type: row.content_type,
+        size: row.size,
+        url: `/api/chat/attachments/${row.id}`,
+        download_url: `/api/chat/attachments/${row.id}?download=1`,
+        created_at: row.created_at,
+    }
+}
+
+export async function addChatAttachment(db: D1Database, input: {
+    chat_id: number
+    user_id: number
+    filename: string
+    content_type: string
+    size: number
+    r2_key: string
+}): Promise<ChatAttachmentView> {
+    const result = await db
+        .prepare(
+            `INSERT INTO chat_attachments (chat_id, user_id, filename, content_type, size, r2_key)
+             VALUES (?, ?, ?, ?, ?, ?)`
+        )
+        .bind(input.chat_id, input.user_id, input.filename, input.content_type, input.size, input.r2_key)
+        .run()
+
+    const id = Number(result.meta.last_row_id)
+    const row = await db
+        .prepare('SELECT id, chat_id, user_id, filename, content_type, size, r2_key, created_at FROM chat_attachments WHERE id = ? LIMIT 1')
+        .bind(id)
+        .first<RawChatAttachmentRow>()
+
+    if (!row) throw new Error('Failed to load created chat attachment')
+    return toAttachmentView(row)
+}
+
+export async function getChatAttachmentById(db: D1Database, id: number): Promise<RawChatAttachmentRow | null> {
+    const row = await db
+        .prepare(
+            `SELECT a.id, a.chat_id, a.user_id, a.filename, a.content_type, a.size, a.r2_key, a.created_at,
+                    c.is_hidden AS chat_is_hidden
+             FROM chat_attachments a
+             JOIN chats c ON c.id = a.chat_id
+             WHERE a.id = ?
+             LIMIT 1`
+        )
+        .bind(id)
+        .first<RawChatAttachmentRow>()
+    return row ?? null
+}
+
+async function getAttachmentsForMessages(
+    db: D1Database,
+    messageIds: number[],
+): Promise<Map<number, ChatAttachmentView[]>> {
+    if (messageIds.length === 0) return new Map()
+
+    const placeholders = messageIds.map(() => '?').join(',')
+    const result = await db
+        .prepare(
+            `SELECT id, chat_id, user_id, filename, content_type, size, r2_key, created_at
+             FROM chat_attachments
+             WHERE chat_id IN (${placeholders})
+             ORDER BY id ASC`
+        )
+        .bind(...messageIds)
+        .all<RawChatAttachmentRow>()
+
+    const map = new Map<number, ChatAttachmentView[]>()
+    for (const row of result.results) {
+        const arr = map.get(row.chat_id) ?? []
+        arr.push(toAttachmentView(row))
+        map.set(row.chat_id, arr)
+    }
+    return map
 }
 
 export async function listMessages(
@@ -238,6 +343,7 @@ export async function listMessages(
             user_vote: r.user_vote ?? 0,
             upvoters: [] as string[],
             downvoters: [] as string[],
+            attachments: [] as ChatAttachmentView[],
             replies: [] as ChatMessageView[],
         }))
         .reverse() // Reverse so they display oldest-to-newest
@@ -272,26 +378,32 @@ export async function listMessages(
     for (const row of repliesResult.results) {
         if (!row.parent_id) continue
         const arr = byParent.get(row.parent_id) ?? []
-        arr.push({ ...row, user_vote: row.user_vote ?? 0, upvoters: [], downvoters: [], replies: [] })
+        arr.push({ ...row, user_vote: row.user_vote ?? 0, upvoters: [], downvoters: [], attachments: [], replies: [] })
         byParent.set(row.parent_id, arr)
     }
 
-    // Fetch all message IDs (top-level and replies) to get voter names
+    // Fetch all message IDs (top-level and replies) to get voter names and attachments
     const allMessageIds = [
         ...topRows.map((r) => r.id),
         ...repliesResult.results.map((r) => r.id),
     ]
-    const votersMap = await getVotersForMessages(db, allMessageIds)
+    const [votersMap, attachmentsMap] = await Promise.all([
+        getVotersForMessages(db, allMessageIds),
+        getAttachmentsForMessages(db, allMessageIds),
+    ])
 
     const messages = topRows.map((row) => {
         const voters = votersMap.get(row.id) ?? { upvoters: [], downvoters: [] }
+        const attachments = attachmentsMap.get(row.id) ?? []
         const replies = (byParent.get(row.id) ?? []).map((reply) => {
             const replyVoters = votersMap.get(reply.id) ?? { upvoters: [], downvoters: [] }
-            return { ...reply, ...replyVoters }
+            const replyAttachments = attachmentsMap.get(reply.id) ?? []
+            return { ...reply, ...replyVoters, attachments: replyAttachments }
         })
         return {
             ...row,
             ...voters,
+            attachments,
             replies,
         }
     })

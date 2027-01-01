@@ -4,8 +4,10 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import type { Env, Variables } from '../index.ts'
 import {
+    addChatAttachment,
     createMessage,
     getChannelBySlug,
+    getChatAttachmentById,
     getMessageById,
     listChannels,
     listMessages,
@@ -13,10 +15,50 @@ import {
     voteMessage,
     createAiMessage,
     trackAiRequest,
+    type ChatAttachmentView,
 } from '../db/chat.ts'
 import { callOllama, checkRateLimit, SYSTEM_PROMPT } from '../utils/ollama.ts'
 
 const chat = new Hono<{ Bindings: Env; Variables: Variables }>()
+
+const MAX_CHAT_ATTACHMENTS_PER_MESSAGE = 4
+const MAX_CHAT_ATTACHMENT_BYTES = 10 * 1024 * 1024 // 10 MB
+
+const ALLOWED_MIME_TYPES = new Set([
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/gif',
+    'image/avif',
+    'application/pdf',
+])
+
+const EXT_TO_MIME: Record<string, string> = {
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
+    '.avif': 'image/avif',
+    '.pdf': 'application/pdf',
+}
+
+function resolveAllowedContentType(file: File): string | null {
+    const raw = (file.type || '').split(';')[0]?.toLowerCase().trim() ?? ''
+    if (ALLOWED_MIME_TYPES.has(raw)) return raw
+    if (raw && raw !== 'application/octet-stream') return null
+    const match = (file.name || '').toLowerCase().match(/\.[a-z0-9]+$/)
+    if (!match) return null
+    return EXT_TO_MIME[match[0]] ?? null
+}
+
+function sanitizeFilename(raw: string): string {
+    const base = (raw || 'attachment')
+        .replace(/[/\\]/g, '_')
+        .replace(/[\x00-\x1f\x7f"]/g, '')
+        .trim()
+    return (base || 'attachment').slice(0, 120)
+}
 
 function requireAdmin(c: Context<{ Bindings: Env; Variables: Variables }>) {
     const user = c.get('user')
@@ -71,35 +113,116 @@ chat.get('/messages', async (c) => {
 chat.post('/messages', async (c) => {
     const user = c.get('user')
 
-    let body: unknown
-    try { body = await c.req.json() } catch { return c.json({ error: 'Invalid JSON body' }, 400) }
-    if (typeof body !== 'object' || body === null) return c.json({ error: 'Invalid body' }, 400)
+    let channel_slug = ''
+    let content = ''
+    let parent_id: number | null = null
+    const files: File[] = []
 
-    const payload = body as Record<string, unknown>
-    const channel_slug = typeof payload.channel_slug === 'string' ? payload.channel_slug.trim() : ''
-    const content = typeof payload.content === 'string' ? payload.content.trim() : ''
-    const parent_id = typeof payload.parent_id === 'number' ? payload.parent_id : null
+    const reqContentType = (c.req.header('content-type') || '').toLowerCase()
+    if (reqContentType.includes('multipart/form-data')) {
+        let form: FormData
+        try { form = await c.req.formData() } catch { return c.json({ error: 'Invalid multipart body' }, 400) }
+
+        const slugRaw = form.get('channel_slug')
+        const contentRaw = form.get('content')
+        const parentRaw = form.get('parent_id')
+        channel_slug = typeof slugRaw === 'string' ? slugRaw.trim() : ''
+        content = typeof contentRaw === 'string' ? contentRaw.trim() : ''
+        if (typeof parentRaw === 'string' && parentRaw.trim()) {
+            const parsed = parseInt(parentRaw.trim(), 10)
+            if (Number.isInteger(parsed) && parsed > 0) parent_id = parsed
+        }
+
+        for (const entry of [...form.getAll('files'), ...form.getAll('file')] as unknown[]) {
+            if (entry instanceof File && entry.size > 0) {
+                files.push(entry)
+            }
+        }
+    } else {
+        let body: unknown
+        try { body = await c.req.json() } catch { return c.json({ error: 'Invalid JSON body' }, 400) }
+        if (typeof body !== 'object' || body === null) return c.json({ error: 'Invalid body' }, 400)
+
+        const payload = body as Record<string, unknown>
+        channel_slug = typeof payload.channel_slug === 'string' ? payload.channel_slug.trim() : ''
+        content = typeof payload.content === 'string' ? payload.content.trim() : ''
+        parent_id = typeof payload.parent_id === 'number' ? payload.parent_id : null
+    }
 
     if (!channel_slug) return c.json({ error: 'channel_slug is required' }, 400)
-    if (content.length === 0) return c.json({ error: 'content is required' }, 400)
+    if (content.length === 0 && files.length === 0) {
+        return c.json({ error: 'Message content or at least one attachment is required' }, 400)
+    }
     if (content.length > 4000) return c.json({ error: 'content too long (max 4000 chars)' }, 400)
+    if (files.length > MAX_CHAT_ATTACHMENTS_PER_MESSAGE) {
+        return c.json({ error: `Maximum ${MAX_CHAT_ATTACHMENTS_PER_MESSAGE} attachments per message` }, 400)
+    }
+
+    // Validate attachments before creating the message or writing to R2
+    const validatedFiles: Array<{ file: File; filename: string; contentType: string }> = []
+    if (files.length > 0) {
+        if (!c.env.ATTACHMENTS) {
+            return c.json({ error: 'Attachments storage is not configured' }, 500)
+        }
+        for (const file of files) {
+            if (file.size > MAX_CHAT_ATTACHMENT_BYTES) {
+                return c.json({ error: `"${file.name || 'file'}" exceeds the 10 MB limit` }, 400)
+            }
+            const contentType = resolveAllowedContentType(file)
+            if (!contentType) {
+                return c.json({ error: 'Only images (JPEG, PNG, WebP, GIF, AVIF) and PDFs are supported' }, 400)
+            }
+            validatedFiles.push({
+                file,
+                filename: sanitizeFilename(file.name),
+                contentType,
+            })
+        }
+    }
 
     const channel = await getChannelBySlug(c.env.DB, channel_slug)
     if (!channel) return c.json({ error: 'Channel not found' }, 404)
 
+    const uploadedKeys: string[] = []
     try {
         const id = await createMessage(c.env.DB, {
             channel_id: channel.id,
             user_id: user.id,
             parent_id,
             content,
+            has_attachments: validatedFiles.length > 0,
         })
+
+        const createdAttachments: ChatAttachmentView[] = []
+        for (const item of validatedFiles) {
+            const r2Key = `chat/${channel.id}/${id}/${Date.now()}-${crypto.randomUUID()}-${item.filename}`
+            await c.env.ATTACHMENTS!.put(r2Key, item.file.stream(), {
+                httpMetadata: { contentType: item.contentType },
+                customMetadata: {
+                    chatId: String(id),
+                    channelId: String(channel.id),
+                    userId: String(user.id),
+                    filename: item.filename,
+                },
+            })
+            uploadedKeys.push(r2Key)
+
+            const att = await addChatAttachment(c.env.DB, {
+                chat_id: id,
+                user_id: user.id,
+                filename: item.filename,
+                content_type: item.contentType,
+                size: item.file.size,
+                r2_key: r2Key,
+            })
+            createdAttachments.push(att)
+        }
 
         const created = await getMessageById(c.env.DB, id)
         if (!created) return c.json({ error: 'Failed to load created message' }, 500)
 
-        // Trigger AI response for #ai channel (fire-and-forget)
-        if (channel.slug === 'ai') {
+        // Trigger AI response for #ai channel (fire-and-forget) when there is text content
+        if (channel.slug === 'ai' && content.length > 0) {
             c.executionCtx.waitUntil(
                 (async () => {
                     try {
@@ -162,10 +285,50 @@ chat.post('/messages', async (c) => {
             )
         }
 
-        return c.json({ data: { ...created, user_vote: 0, upvoters: [], downvoters: [], replies: [] } }, 201)
+        return c.json({
+            data: {
+                ...created,
+                user_vote: 0,
+                upvoters: [],
+                downvoters: [],
+                attachments: createdAttachments,
+                replies: [],
+            },
+        }, 201)
     } catch (err) {
+        if (uploadedKeys.length > 0 && c.env.ATTACHMENTS) {
+            await Promise.allSettled(uploadedKeys.map((k) => c.env.ATTACHMENTS!.delete(k)))
+        }
         return c.json({ error: (err as Error).message }, 400)
     }
+})
+
+chat.get('/attachments/:id', async (c) => {
+    const user = c.get('user')
+    const id = parseInt(c.req.param('id') ?? '', 10)
+    if (!Number.isInteger(id) || id < 1) return c.json({ error: 'Invalid attachment id' }, 400)
+
+    if (!c.env.ATTACHMENTS) {
+        return c.json({ error: 'Attachments storage is not configured' }, 500)
+    }
+
+    const att = await getChatAttachmentById(c.env.DB, id)
+    if (!att) return c.json({ error: 'Attachment not found' }, 404)
+    if (att.chat_is_hidden === 1 && user.is_admin !== 1) {
+        return c.json({ error: 'Attachment not found' }, 404)
+    }
+
+    const object = await c.env.ATTACHMENTS.get(att.r2_key)
+    if (!object || !object.body) return c.json({ error: 'Attachment payload missing' }, 404)
+
+    const forceDownload = c.req.query('download') === '1'
+    const safeFilename = sanitizeFilename(att.filename)
+    c.header('Content-Type', att.content_type || 'application/octet-stream')
+    c.header('Content-Length', String(att.size ?? 0))
+    c.header('Content-Disposition', `${forceDownload ? 'attachment' : 'inline'}; filename="${safeFilename}"`)
+    c.header('Cache-Control', 'private, max-age=31536000, immutable')
+    c.header('X-Content-Type-Options', 'nosniff')
+    return c.body(object.body)
 })
 
 chat.post('/messages/:id/vote', async (c) => {
