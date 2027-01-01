@@ -1261,7 +1261,7 @@ function bindEvents(): void {
     el('#btn-mode-preview').addEventListener('click', () => { state.previewMode = true; applyPreviewMode() })
 
     // Open clicked attachment links & images inside /notes Preview in the universal lightbox
-    el('#note-editor-preview').addEventListener('click', (e) => {
+    el('#note-preview').addEventListener('click', (e) => {
         const target = e.target as HTMLElement
         const link = target.closest<HTMLAnchorElement>('a[href]')
         if (link) {
