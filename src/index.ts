@@ -525,7 +525,7 @@ app.get('/api/ai/queue', async (c) => {
       const ownerUserId = typeof context.owner_user_id === 'number' ? context.owner_user_id : Number(context.owner_user_id)
       if (!Number.isInteger(ownerUserId) || ownerUserId < 1) throw new Error('Invalid attachment owner in file queue row')
 
-      const signed = await createAttachmentDownloadToken(tokenSecret!, ownerUserId, row.file_id)
+      const signed = await createAttachmentDownloadToken(tokenSecret!, ownerUserId, row.file_id, 1800)
       const fileUrl = new URL('/api/ai/files/download', c.req.url)
       fileUrl.searchParams.set('t', signed.token)
 

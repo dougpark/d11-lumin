@@ -1110,7 +1110,7 @@
                     <p class="text-xs uppercase tracking-wide text-g-gray">Summary</p>
                     ${renderEditableSummary(data.summary || '')}
                     <p class="text-[11px] uppercase tracking-wide text-g-gray">AI Summary</p>
-                    <div class="text-xs text-g-gray bg-[#FAFAFA] border border-g-border rounded-[10px] p-2 max-h-36 overflow-auto">${esc(data.ai_summary || 'Not available')}</div>
+                    <div class="text-xs text-g-gray bg-[#FAFAFA] border border-g-border rounded-[10px] p-2 max-h-36 overflow-auto whitespace-pre-line">${esc(data.ai_summary || 'Not available')}</div>
                     ${saveStatus}
                 </section>
 
