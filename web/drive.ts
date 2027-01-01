@@ -305,7 +305,7 @@ function renderItems(): void {
             ? `<span class="inline-flex items-center gap-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-blue-50 text-g-blue" title="Attached to ${noteRefs} note${noteRefs === 1 ? '' : 's'}">📎 ${noteRefs}</span>`
             : ''
 
-        const primaryActionBtn = !isFolder && item.drive_item_id
+        const primaryActionBtn = !isFolder && (item.drive_item_id || item.attachment_slug)
             ? `<button type="button" data-quick-view="${escHtml(key)}"
                     class="hidden md:inline-flex text-xs font-medium text-g-blue hover:bg-blue-50 px-2.5 py-1 rounded-full transition-colors">
                     ${isAudio(item.content_type) ? 'Play' : 'View'}
@@ -388,11 +388,11 @@ function renderInspector(): void {
     const info = state.inspectorInfo
     const tags = info.tag_list || []
     const aiTags = info.ai_tags || []
-    const hasDriveId = Boolean(info.drive_item_id)
+    const canPreview = Boolean(info.drive_item_id || info.attachment_slug)
 
     body.innerHTML = `
         <div class="flex items-center gap-2 flex-wrap">
-            ${hasDriveId ? `
+            ${canPreview ? `
                 <button type="button" id="insp-btn-view"
                     class="flex-1 text-xs font-semibold bg-g-blue hover:bg-blue-600 text-white px-4 py-2 rounded-full transition-colors">
                     ${isAudio(info.content_type) ? 'Play Audio' : 'Preview'}
@@ -564,9 +564,23 @@ async function getSignedUrls(driveItemId: number): Promise<{ url: string; inline
     return data
 }
 
+async function getItemUrls(item: DriveItem): Promise<{ url: string; inline_url: string; filename: string } | null> {
+    if (item.drive_item_id) {
+        return getSignedUrls(item.drive_item_id)
+    }
+    if (item.attachment_slug) {
+        const base = `/api/notes/attachments/p/${encodeURIComponent(item.attachment_slug)}`
+        return {
+            url: base,
+            inline_url: `${base}?inline=1`,
+            filename: item.display_name,
+        }
+    }
+    return null
+}
+
 async function downloadItem(item: DriveItem): Promise<void> {
-    if (!item.drive_item_id) return
-    const urls = await getSignedUrls(item.drive_item_id)
+    const urls = await getItemUrls(item)
     if (!urls) return
     const a = document.createElement('a')
     a.href = urls.url
@@ -585,7 +599,7 @@ function closeViewer(): void {
 }
 
 function getViewerSiblings(): DriveItem[] {
-    return getSortedItems().filter((it) => it.kind === 'file' && Boolean(it.drive_item_id))
+    return getSortedItems().filter((it) => it.kind === 'file' && Boolean(it.drive_item_id || it.attachment_slug))
 }
 
 function updateViewerNav(): void {
@@ -657,12 +671,12 @@ async function viewItem(item: DriveItem): Promise<void> {
         return
     }
 
-    if (!item.drive_item_id) {
+    if (!item.drive_item_id && !item.attachment_slug) {
         await openInspector(item)
         return
     }
 
-    const urls = await getSignedUrls(item.drive_item_id)
+    const urls = await getItemUrls(item)
     if (!urls) return
 
     const modal = el<HTMLElement>('#modal-viewer')
@@ -778,14 +792,15 @@ function openActionSheet(item: DriveItem): void {
     const list = el<HTMLElement>('#action-sheet-list')
     const isFolder = item.kind === 'folder'
     const hasDriveId = Boolean(item.drive_item_id)
+    const canView = Boolean(item.drive_item_id || item.attachment_slug)
 
     const actions: Array<{ id: string; label: string; danger?: boolean }> = []
     if (isFolder) {
         actions.push({ id: 'view', label: 'Open folder' })
     } else {
-        if (hasDriveId) actions.push({ id: 'view', label: isAudio(item.content_type) ? 'Play audio' : 'View / Preview' })
+        if (canView) actions.push({ id: 'view', label: isAudio(item.content_type) ? 'Play audio' : 'View / Preview' })
         actions.push({ id: 'info', label: 'Details, tags & summary' })
-        if (hasDriveId) actions.push({ id: 'download', label: 'Download' })
+        if (canView) actions.push({ id: 'download', label: 'Download' })
     }
     if (hasDriveId && item.source !== 'virtual') {
         actions.push({ id: 'rename', label: 'Rename' })
