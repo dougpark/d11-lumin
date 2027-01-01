@@ -1,6 +1,7 @@
 import { marked } from 'marked'
 import { api, apiError } from './lib/api.ts'
 import { escHtml, qs } from './lib/dom.ts'
+import { openLightbox, type LightboxItem } from './lib/lightbox.ts'
 import { applyUserToHeader, initSuiteMenu, requireUser, type CurrentUser } from './lib/session.ts'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -1071,6 +1072,62 @@ async function insertSelectedDriveItem(): Promise<void> {
     renderNotesList()
 }
 
+function isNoteAttachmentUrl(rawUrl: string): boolean {
+    try {
+        const parsed = new URL(rawUrl, location.origin)
+        return parsed.origin === location.origin && parsed.pathname.startsWith('/api/notes/attachments/p/')
+    } catch {
+        return false
+    }
+}
+
+function toInlineAttachmentUrl(rawUrl: string): string {
+    try {
+        const parsed = new URL(rawUrl, location.origin)
+        parsed.searchParams.set('inline', '1')
+        return parsed.toString()
+    } catch {
+        return rawUrl.includes('?') ? `${rawUrl}&inline=1` : `${rawUrl}?inline=1`
+    }
+}
+
+function openNoteAttachmentInLightbox(rawUrl: string, fallbackTitle: string): void {
+    let targetPath = rawUrl
+    try {
+        targetPath = new URL(rawUrl, location.origin).pathname
+    } catch { /* keep raw */ }
+
+    const items: LightboxItem[] = state.attachments.map((att) => ({
+        title: att.filename,
+        filename: att.filename,
+        contentType: att.content_type,
+        size: att.size,
+        inlineUrl: toInlineAttachmentUrl(att.permalink_url),
+        downloadUrl: att.permalink_url,
+    }))
+
+    const idx = state.attachments.findIndex((att) => {
+        try {
+            return new URL(att.permalink_url, location.origin).pathname === targetPath
+        } catch {
+            return att.permalink_url === rawUrl
+        }
+    })
+
+    if (idx !== -1) {
+        openLightbox(items, idx)
+        return
+    }
+
+    const cleanName = fallbackTitle.replace(/^📄\s*/, '').trim() || 'Attachment'
+    openLightbox([{
+        title: cleanName,
+        filename: cleanName,
+        inlineUrl: toInlineAttachmentUrl(rawUrl),
+        downloadUrl: rawUrl,
+    }], 0)
+}
+
 // ── Event Wiring ──────────────────────────────────────────────────────────────
 
 function bindEvents(): void {
@@ -1203,6 +1260,38 @@ function bindEvents(): void {
     el('#btn-mode-edit').addEventListener('click', () => { state.previewMode = false; applyPreviewMode() })
     el('#btn-mode-preview').addEventListener('click', () => { state.previewMode = true; applyPreviewMode() })
 
+    // Open clicked attachment links & images inside /notes Preview in the universal lightbox
+    el('#note-editor-preview').addEventListener('click', (e) => {
+        const target = e.target as HTMLElement
+        const link = target.closest<HTMLAnchorElement>('a[href]')
+        if (link) {
+            const href = link.getAttribute('href') || ''
+            if (isNoteAttachmentUrl(href)) {
+                e.preventDefault()
+                openNoteAttachmentInLightbox(href, link.textContent?.trim() || '')
+                return
+            }
+        }
+        const img = target.closest<HTMLImageElement>('img[src]')
+        if (img) {
+            const src = img.getAttribute('src') || ''
+            if (isNoteAttachmentUrl(src)) {
+                e.preventDefault()
+                openNoteAttachmentInLightbox(src, img.alt || '')
+            } else if (src) {
+                e.preventDefault()
+                const label = img.alt || 'Image'
+                openLightbox([{
+                    title: label,
+                    filename: label,
+                    contentType: 'image/png',
+                    inlineUrl: src,
+                    downloadUrl: src,
+                }], 0)
+            }
+        }
+    })
+
     // Pin / Unpin
     el('#btn-pin-note').addEventListener('click', async () => {
         const note = activeNote()
@@ -1267,6 +1356,13 @@ function bindEvents(): void {
         const target = e.target as HTMLElement
         const note = activeNote()
         if (!note) return
+
+        const previewLink = target.closest<HTMLAnchorElement>('a[href*="/api/notes/attachments/p/"]')
+        if (previewLink) {
+            e.preventDefault()
+            openNoteAttachmentInLightbox(previewLink.getAttribute('href') || previewLink.href, previewLink.textContent?.trim() || '')
+            return
+        }
 
         const insertBtn = target.closest<HTMLButtonElement>('[data-att-insert]')
         if (insertBtn) {

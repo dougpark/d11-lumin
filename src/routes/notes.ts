@@ -108,7 +108,34 @@ function isAllowedAttachment(filename: string, contentType: string): boolean {
 }
 
 function isImageContentType(contentType: string): boolean {
-    return contentType.toLowerCase().startsWith('image/')
+    const base = contentType.split(';')[0]?.toLowerCase().trim() ?? ''
+    return base === 'image/png' || base === 'image/jpeg' || base === 'image/webp' || base === 'image/gif' || base === 'image/avif'
+}
+
+const INLINE_SAFE_PREVIEW_TYPES = new Set([
+    'image/png',
+    'image/jpeg',
+    'image/webp',
+    'image/gif',
+    'image/avif',
+    'application/pdf',
+    'audio/mpeg',
+    'audio/mp4',
+    'audio/x-m4a',
+    'audio/ogg',
+    'audio/wav',
+    'audio/webm',
+    'audio/aac',
+    'audio/flac',
+    'video/mp4',
+    'video/webm',
+    'video/ogg',
+    'video/quicktime',
+])
+
+function isInlineSafePreviewType(contentType: string): boolean {
+    const base = contentType.split(';')[0]?.toLowerCase().trim() ?? ''
+    return INLINE_SAFE_PREVIEW_TYPES.has(base)
 }
 
 function buildAttachmentPermalink(baseUrl: string, attachmentSlug: string): string {
@@ -243,11 +270,15 @@ notes.get('/attachments/p/:slug', async (c) => {
         return c.body(null, 304)
     }
 
+    const inlineSafe = isImageContentType(attachment.content_type) || (
+        c.req.query('inline') === '1' && isInlineSafePreviewType(attachment.content_type)
+    )
     c.header('Content-Type', attachment.content_type || 'application/octet-stream')
     c.header('Content-Length', String(attachment.size))
+    c.header('X-Content-Type-Options', 'nosniff')
     c.header(
         'Content-Disposition',
-        `${isImageContentType(attachment.content_type) ? 'inline' : 'attachment'}; filename="${attachment.filename.replace(/"/g, '')}"`,
+        `${inlineSafe ? 'inline' : 'attachment'}; filename="${attachment.filename.replace(/"/g, '')}"`,
     )
     return c.body(object.body)
 })

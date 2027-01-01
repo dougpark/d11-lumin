@@ -121,7 +121,9 @@ const CSP_POLICY = [
 
 app.use('*', async (c, next) => {
   await next()
-  const allowSameOriginFrame = c.req.path === '/api/drive/download'
+  const allowSameOriginFrame =
+    c.req.path === '/api/drive/download' ||
+    c.req.path.startsWith('/api/notes/attachments/p/')
   c.header('X-Content-Type-Options', 'nosniff')
   c.header('Referrer-Policy', 'strict-origin-when-cross-origin')
   c.header('X-Frame-Options', allowSameOriginFrame ? 'SAMEORIGIN' : 'DENY')
