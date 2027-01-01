@@ -441,9 +441,10 @@ function renderMessageAttachments(msg: ChatMessage, isOwn: boolean): string {
             <div class="${gridCls}">
                 ${images.map((att) => `
                     <button type="button" data-open-att-msg="${msg.id}" data-open-att-id="${att.id}"
-                        class="block overflow-hidden rounded-[14px] bg-black/5 focus:outline-none focus:ring-2 focus:ring-[#007AFF] ${images.length > 1 ? 'aspect-square' : ''}">
-                        <img src="${escHtml(att.url)}" alt="${escHtml(att.filename)}"
-                            class="${images.length > 1 ? 'w-full h-full object-cover' : 'max-h-72 max-w-full object-cover'} block cursor-zoom-in">
+                        style="-webkit-touch-callout:none"
+                        class="block select-none overflow-hidden rounded-[14px] bg-black/5 focus:outline-none focus:ring-2 focus:ring-[#007AFF] ${images.length > 1 ? 'aspect-square' : ''}">
+                        <img src="${escHtml(att.url)}" alt="${escHtml(att.filename)}" draggable="false" style="-webkit-touch-callout:none"
+                            class="${images.length > 1 ? 'w-full h-full object-cover' : 'max-h-72 max-w-full object-cover'} block select-none cursor-zoom-in">
                     </button>`).join('')}
             </div>`)
     }
@@ -510,6 +511,21 @@ function renderActionButtons(msg: ChatMessage, isAdmin: boolean, includeReply: b
             class="px-1.5 py-0.5 rounded-full text-red-500 hover:bg-red-50 transition-colors">${msg.is_hidden === 1 ? 'Unhide' : 'Hide'}</button>` : ''}`
 }
 
+function renderMobileActionsToggle(id: number | string, isActive: boolean): string {
+    return `<button type="button" data-toggle-actions="${id}" aria-label="Message actions" aria-expanded="${isActive ? 'true' : 'false'}"
+        class="md:hidden flex-shrink-0 w-7 h-7 rounded-full inline-flex items-center justify-center transition-colors ${
+            isActive
+                ? 'bg-blue-50 text-[#007AFF]'
+                : 'text-g-gray/55 hover:text-[#007AFF] hover:bg-gray-100 active:bg-gray-200'
+        }">
+        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="5" cy="12" r="1.75" />
+            <circle cx="12" cy="12" r="1.75" />
+            <circle cx="19" cy="12" r="1.75" />
+        </svg>
+    </button>`
+}
+
 function renderReply(reply: ChatMessage): string {
     const isAi = reply.user_slug_prefix === 'lumin-ai'
     const initials = isAi ? 'AI' : avatarInitials(reply.user_full_name, reply.user_slug_prefix)
@@ -519,24 +535,28 @@ function renderReply(reply: ChatMessage): string {
     const hasTapbacks = reply.upvotes > 0 || reply.downvotes > 0
     const isActive = isPersisted && state.activeMsgId === reply.id
     const actionBtns = isPersisted ? renderActionButtons(reply, isAdmin, false) : ''
+    const hasAttachments = (reply.attachments?.length ?? 0) > 0
 
     return `
         <div class="group/reply ${hasTapbacks ? 'mt-3.5' : 'mt-1.5'} pl-2.5 border-l-2 ${isAi ? 'border-purple-200' : 'border-g-border/70'}">
-            <div class="relative inline-block max-w-full">
-                <div ${isPersisted ? `data-bubble-id="${reply.id}"` : ''} title="${escHtml(formatShortDateTime(reply.created_at))}"
-                    class="relative min-w-0 max-w-full ${isAi ? 'chat-bubble-ai' : 'bg-[#F2F2F7] text-g-black'} chat-bubble-tail px-3.5 py-2 cursor-pointer md:cursor-auto">
-                    ${renderTapbacks(reply, false)}
-                    <div class="flex items-center gap-1.5 mb-0.5">
-                        <span class="w-4 h-4 rounded-full text-white text-[9px] font-semibold inline-flex items-center justify-center flex-shrink-0"
-                            style="background-color:${color}">${escHtml(initials)}</span>
-                        <span class="text-[11px] font-semibold text-g-black/85">${escHtml(reply.user_full_name || reply.user_slug_prefix)}</span>
-                        ${isAi ? '<span class="text-[9px] font-semibold px-1.5 py-0.2 rounded-full bg-purple-100/90 text-purple-700">AI</span>' : ''}
+            <div class="flex items-center gap-1 max-w-full">
+                <div class="relative inline-block min-w-0 max-w-full">
+                    <div ${isPersisted ? `data-bubble-id="${reply.id}"` : ''} title="${escHtml(formatShortDateTime(reply.created_at))}"
+                        class="relative min-w-0 max-w-full ${isAi ? 'chat-bubble-ai' : 'bg-[#F2F2F7] text-g-black'} chat-bubble-tail px-3.5 py-2 cursor-pointer md:cursor-auto">
+                        ${renderTapbacks(reply, false)}
+                        <div class="flex items-center gap-1.5 mb-0.5">
+                            <span class="w-4 h-4 rounded-full text-white text-[9px] font-semibold inline-flex items-center justify-center flex-shrink-0"
+                                style="background-color:${color}">${escHtml(initials)}</span>
+                            <span class="text-[11px] font-semibold text-g-black/85">${escHtml(reply.user_full_name || reply.user_slug_prefix)}</span>
+                            ${isAi ? '<span class="text-[9px] font-semibold px-1.5 py-0.2 rounded-full bg-purple-100/90 text-purple-700">AI</span>' : ''}
+                        </div>
+                        ${hasAttachments ? `<div class="${reply.content ? 'mb-1.5' : ''}">${renderMessageAttachments(reply, false)}</div>` : ''}
+                        ${reply.content ? `<div class="text-[15px] sm:text-sm whitespace-pre-wrap break-words leading-snug">${linkifyUrls(reply.content)}</div>` : ''}
                     </div>
-                    ${reply.attachments?.length ? `<div class="${reply.content ? 'mb-1.5' : ''}">${renderMessageAttachments(reply, false)}</div>` : ''}
-                    ${reply.content ? `<div class="text-[15px] sm:text-sm whitespace-pre-wrap break-words leading-snug">${linkifyUrls(reply.content)}</div>` : ''}
+                    ${isPersisted ? `
+                        <div class="hidden md:flex items-center gap-0.5 text-[11px] bg-white/95 border border-g-border/80 rounded-full px-1 py-0.5 shadow-xs absolute top-1/2 -translate-y-1/2 left-full ml-1.5 z-10 opacity-0 group-hover/reply:opacity-100 focus-within:opacity-100 transition-opacity whitespace-nowrap">${actionBtns}</div>` : ''}
                 </div>
-                ${isPersisted ? `
-                    <div class="hidden md:flex items-center gap-0.5 text-[11px] bg-white/95 border border-g-border/80 rounded-full px-1 py-0.5 shadow-xs absolute top-1/2 -translate-y-1/2 left-full ml-1.5 z-10 opacity-0 group-hover/reply:opacity-100 focus-within:opacity-100 transition-opacity whitespace-nowrap">${actionBtns}</div>` : ''}
+                ${isPersisted && hasAttachments ? renderMobileActionsToggle(reply.id, isActive) : ''}
             </div>
             ${isActive ? `
                 <div class="flex md:hidden items-center gap-1.5 mt-1">
@@ -645,15 +665,18 @@ function renderMessages(): void {
                 <div class="flex ${isOwn ? 'justify-end' : 'justify-start'} gap-2 items-end">
                     ${avatarSlot}
                     <div class="max-w-[88%] sm:max-w-[76%] min-w-0 flex flex-col ${isOwn ? 'items-end' : 'items-start'}">
-                        <div class="relative max-w-full">
-                            <div ${isPersisted ? `data-bubble-id="${msg.id}"` : ''} title="${escHtml(formatShortDateTime(msg.created_at))}"
-                                class="relative ${bubbleFrameCls} text-[15px] sm:text-sm leading-snug cursor-pointer md:cursor-auto">
-                                ${renderTapbacks(msg, isOwn)}
-                                ${hasAttachments ? renderMessageAttachments(msg, isOwn) : ''}
-                                ${hasText ? `<div class="whitespace-pre-wrap break-words ${hasAttachments ? 'px-2 pt-1.5 pb-0.5' : ''}">${linkifyUrls(msg.content)}</div>` : ''}
+                        <div class="${isPersisted && hasAttachments ? `flex items-center gap-1 max-w-full ${isOwn ? 'flex-row-reverse' : 'flex-row'}` : 'max-w-full'}">
+                            <div class="relative min-w-0 max-w-full">
+                                <div ${isPersisted ? `data-bubble-id="${msg.id}"` : ''} title="${escHtml(formatShortDateTime(msg.created_at))}"
+                                    class="relative ${bubbleFrameCls} text-[15px] sm:text-sm leading-snug cursor-pointer md:cursor-auto">
+                                    ${renderTapbacks(msg, isOwn)}
+                                    ${hasAttachments ? renderMessageAttachments(msg, isOwn) : ''}
+                                    ${hasText ? `<div class="whitespace-pre-wrap break-words ${hasAttachments ? 'px-2 pt-1.5 pb-0.5' : ''}">${linkifyUrls(msg.content)}</div>` : ''}
+                                </div>
+                                ${isPersisted ? `
+                                    <div class="hidden md:flex items-center gap-0.5 text-[11px] bg-white/95 border border-g-border/80 rounded-full px-1 py-0.5 shadow-xs absolute top-1/2 -translate-y-1/2 ${isOwn ? 'right-full mr-1.5' : 'left-full ml-1.5'} z-10 opacity-0 group-hover/msg:opacity-100 focus-within:opacity-100 transition-opacity whitespace-nowrap">${actionBtns}</div>` : ''}
                             </div>
-                            ${isPersisted ? `
-                                <div class="hidden md:flex items-center gap-0.5 text-[11px] bg-white/95 border border-g-border/80 rounded-full px-1 py-0.5 shadow-xs absolute top-1/2 -translate-y-1/2 ${isOwn ? 'right-full mr-1.5' : 'left-full ml-1.5'} z-10 opacity-0 group-hover/msg:opacity-100 focus-within:opacity-100 transition-opacity whitespace-nowrap">${actionBtns}</div>` : ''}
+                            ${isPersisted && hasAttachments ? renderMobileActionsToggle(msg.id, isActive) : ''}
                         </div>
                         ${isActive ? `
                             <div class="flex md:hidden items-center gap-1.5 mt-1 ${isOwn ? 'flex-row-reverse' : 'flex-row'}">
@@ -1080,8 +1103,73 @@ function bindEvents(): void {
         }
     }, true)
 
+    // Long-press on any bubble (mobile) opens the action pill instead of the lightbox
+    let longPressTimer: ReturnType<typeof setTimeout> | null = null
+    let longPressStartX = 0
+    let longPressStartY = 0
+    let suppressNextClickUntil = 0
+
+    const cancelLongPress = () => {
+        if (longPressTimer) {
+            clearTimeout(longPressTimer)
+            longPressTimer = null
+        }
+    }
+
+    messagesList.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) { cancelLongPress(); return }
+        const bubble = (e.target as HTMLElement).closest<HTMLElement>('[data-bubble-id]')
+        if (!bubble) return
+        const id = Number(bubble.dataset.bubbleId)
+        if (!Number.isInteger(id)) return
+
+        const touch = e.touches[0]!
+        longPressStartX = touch.clientX
+        longPressStartY = touch.clientY
+        cancelLongPress()
+        longPressTimer = setTimeout(() => {
+            longPressTimer = null
+            suppressNextClickUntil = Date.now() + 600
+            navigator.vibrate?.(10)
+            state.activeMsgId = id
+            renderMessages()
+        }, 380)
+    }, { passive: true })
+
+    messagesList.addEventListener('touchmove', (e) => {
+        if (!longPressTimer || e.touches.length !== 1) return
+        const touch = e.touches[0]!
+        if (Math.hypot(touch.clientX - longPressStartX, touch.clientY - longPressStartY) > 10) {
+            cancelLongPress()
+        }
+    }, { passive: true })
+
+    messagesList.addEventListener('touchend', cancelLongPress, { passive: true })
+    messagesList.addEventListener('touchcancel', cancelLongPress, { passive: true })
+
+    messagesList.addEventListener('contextmenu', (e) => {
+        if (Date.now() < suppressNextClickUntil || (longPressTimer && (e.target as HTMLElement).closest('[data-bubble-id]'))) {
+            e.preventDefault()
+        }
+    })
+
     messagesList.addEventListener('click', async (e) => {
+        if (Date.now() < suppressNextClickUntil) {
+            e.preventDefault()
+            e.stopPropagation()
+            return
+        }
+
         const target = e.target as HTMLElement
+
+        const toggleActionsBtn = target.closest<HTMLButtonElement>('[data-toggle-actions]')
+        if (toggleActionsBtn) {
+            e.stopPropagation()
+            const id = Number(toggleActionsBtn.dataset.toggleActions)
+            state.activeMsgId = state.activeMsgId === id ? null : id
+            renderMessages()
+            return
+        }
 
         const attBtn = target.closest<HTMLElement>('[data-open-att-msg]')
         if (attBtn) {
