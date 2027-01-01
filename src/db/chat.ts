@@ -349,34 +349,6 @@ export async function voteMessage(db: D1Database, input: {
     return summary ?? null
 }
 
-export async function reportMessage(db: D1Database, chat_id: number): Promise<boolean> {
-    const result = await db
-        .prepare('UPDATE chats SET reported = 1 WHERE id = ?')
-        .bind(chat_id)
-        .run()
-    return (result.meta.changes ?? 0) > 0
-}
-
-export async function listReportedMessages(db: D1Database): Promise<ChatMessageView[]> {
-    const result = await db
-        .prepare(
-            `SELECT c.id, c.channel_id, ch.slug AS channel_slug, c.user_id, c.parent_id, c.content,
-                    c.upvotes, c.downvotes, c.reported, c.is_hidden, c.created_at,
-                    CASE WHEN u.slug_prefix = 'lumin-ai' OR (ch.slug = 'ai' AND c.user_id = 1 AND c.parent_id IS NOT NULL) THEN 'Lumin AI' ELSE u.full_name END AS user_full_name,
-                    CASE WHEN u.slug_prefix = 'lumin-ai' OR (ch.slug = 'ai' AND c.user_id = 1 AND c.parent_id IS NOT NULL) THEN 'lumin-ai' ELSE u.slug_prefix END AS user_slug_prefix,
-                    u.is_admin AS user_is_admin,
-                    0 AS user_vote
-             FROM chats c
-             JOIN channels ch ON ch.id = c.channel_id
-             JOIN users u ON u.id = c.user_id
-             WHERE c.reported = 1
-             ORDER BY c.created_at DESC`
-        )
-        .all<RawMessageRow>()
-
-    return result.results.map((r) => ({ ...r, user_vote: 0, upvoters: [], downvoters: [], replies: [] }))
-}
-
 export async function setMessageHidden(db: D1Database, input: { chat_id: number; is_hidden: boolean }): Promise<boolean> {
     const result = await db
         .prepare('UPDATE chats SET is_hidden = ? WHERE id = ?')

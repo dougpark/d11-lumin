@@ -21,7 +21,6 @@ type ChatMessage = {
     downvotes: number
     upvoters?: string[]
     downvoters?: string[]
-    reported?: number
     is_hidden: number
     created_at: string
     user_full_name: string | null
@@ -29,16 +28,6 @@ type ChatMessage = {
     user_is_admin?: number
     user_vote?: -1 | 0 | 1
     replies: ChatMessage[]
-}
-
-type ReportedMessage = {
-    id: number
-    channel_slug: string
-    user_full_name: string | null
-    user_slug_prefix: string
-    content: string
-    is_hidden: number
-    created_at: string
 }
 
 type SortMode = 'date' | 'popularity' | 'relevance'
@@ -253,8 +242,6 @@ function renderReply(reply: ChatMessage): string {
                                 class="px-1.5 py-0.5 rounded-md transition-colors ${reply.user_vote === 1 ? 'bg-blue-100 text-g-blue' : 'text-g-gray hover:bg-gray-200/70'}">👍</button>
                             <button type="button" data-vote="-1" data-id="${reply.id}" title="Downvote"
                                 class="px-1.5 py-0.5 rounded-md transition-colors ${reply.user_vote === -1 ? 'bg-blue-100 text-g-blue' : 'text-g-gray hover:bg-gray-200/70'}">👎</button>
-                            <button type="button" data-report-id="${reply.id}"
-                                class="px-1.5 py-0.5 rounded-md text-g-gray hover:text-amber-700 hover:bg-amber-50 transition-colors">Report</button>
                             ${isAdmin ? `<button type="button" data-mod-id="${reply.id}" data-hidden="${reply.is_hidden}"
                                 class="px-1.5 py-0.5 rounded-md text-red-500 hover:bg-red-50 transition-colors">${reply.is_hidden === 1 ? 'Unhide' : 'Hide'}</button>` : ''}
                         </div>
@@ -345,8 +332,6 @@ function renderMessages(): void {
                                     class="px-1.5 py-0.5 rounded-md transition-colors ${msg.user_vote === -1 ? 'bg-blue-100 text-g-blue' : 'text-g-gray hover:bg-gray-100'}">👎</button>
                                 <button type="button" data-reply-open="${msg.id}" title="Reply"
                                     class="px-1.5 py-0.5 rounded-md text-g-gray hover:text-g-blue hover:bg-blue-50 transition-colors">Reply</button>
-                                <button type="button" data-report-id="${msg.id}" title="Report message"
-                                    class="px-1.5 py-0.5 rounded-md text-g-gray hover:text-amber-700 hover:bg-amber-50 transition-colors">Report</button>
                                 ${isAdmin ? `<button type="button" data-mod-id="${msg.id}" data-hidden="${msg.is_hidden}"
                                     class="px-1.5 py-0.5 rounded-md text-red-500 hover:bg-red-50 transition-colors">${msg.is_hidden === 1 ? 'Unhide' : 'Hide'}</button>` : ''}
                             </div>
@@ -607,31 +592,6 @@ async function postMessage(content: string): Promise<void> {
     await loadMessages({ silent: true, forceScrollBottom: true })
 }
 
-async function loadReports(): Promise<void> {
-    const container = el<HTMLElement>('#reports-list')
-    container.innerHTML = '<p class="text-xs text-g-gray py-6 text-center">Loading reports…</p>'
-    const res = await api('GET', '/api/chat/reports')
-    if (!res.ok) {
-        container.innerHTML = `<p class="text-xs text-red-500 py-6 text-center">${escHtml(await apiError(res))}</p>`
-        return
-    }
-    const { data } = (await res.json()) as { data: ReportedMessage[] }
-    if (!data?.length) {
-        container.innerHTML = '<p class="text-sm text-g-gray py-6 text-center">No reported messages.</p>'
-        return
-    }
-    container.innerHTML = data.map((msg) => `
-        <article class="border border-g-border rounded-[14px] p-3.5 bg-[#FAFAFA]">
-            <div class="text-xs text-g-gray mb-1">#${escHtml(msg.channel_slug)} · ${escHtml(msg.user_full_name || msg.user_slug_prefix)} · ${escHtml(formatShortDateTime(msg.created_at))}</div>
-            <div class="text-sm text-g-black whitespace-pre-wrap break-words mb-2.5">${linkifyUrls(msg.content)}</div>
-            <button type="button" data-report-mod-id="${msg.id}" data-hidden="${msg.is_hidden}"
-                class="text-xs font-medium px-3 py-1 rounded-full border border-red-200 bg-white text-red-500 hover:bg-red-50 transition-colors">
-                ${msg.is_hidden === 1 ? 'Unhide' : 'Hide'}
-            </button>
-        </article>
-    `).join('')
-}
-
 // ── Event Wiring ──────────────────────────────────────────────────────────────
 
 function bindEvents(): void {
@@ -709,7 +669,7 @@ function bindEvents(): void {
         void loadMessages({ silent: true, forceScrollBottom: true })
     })
 
-    // Delegated message interactions (vote, reply, report, moderate, voter popover)
+    // Delegated message interactions (vote, reply, moderate, voter popover)
     const messagesList = el<HTMLElement>('#messages-list')
 
     messagesList.addEventListener('click', async (e) => {
@@ -749,18 +709,6 @@ function bindEvents(): void {
             delete state.replyDrafts[id]
             state.openReplyId = null
             renderMessages()
-            return
-        }
-
-        const reportBtn = target.closest<HTMLButtonElement>('[data-report-id]')
-        if (reportBtn) {
-            if (!confirm('Report this message for admin review?')) return
-            const id = Number(reportBtn.dataset.reportId)
-            const res = await api('POST', `/api/chat/messages/${id}/report`)
-            if (res.ok) {
-                reportBtn.textContent = 'Reported'
-                reportBtn.disabled = true
-            }
             return
         }
 
@@ -876,25 +824,6 @@ function bindEvents(): void {
             hideVoterPopover()
         }
     })
-
-    // Admin reports modal
-    const modalReports = el<HTMLElement>('#modal-reports')
-    el('#btn-reports').addEventListener('click', () => {
-        modalReports.classList.remove('hidden')
-        void loadReports()
-    })
-    el('#btn-close-reports').addEventListener('click', () => modalReports.classList.add('hidden'))
-    el('#reports-list').addEventListener('click', async (e) => {
-        const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-report-mod-id]')
-        if (!btn) return
-        const id = Number(btn.dataset.reportModId)
-        const isHidden = btn.dataset.hidden === '1'
-        const res = await api('PATCH', `/api/chat/messages/${id}/moderate`, { is_hidden: !isHidden })
-        if (res.ok) {
-            await loadReports()
-            await loadMessages({ silent: true })
-        }
-    })
 }
 
 // ── Boot ──────────────────────────────────────────────────────────────────────
@@ -906,9 +835,6 @@ async function boot(): Promise<void> {
 
     state.user = user
     applyUserToHeader(user)
-    if (user.is_admin === 1) {
-        el('#btn-reports').classList.remove('hidden')
-    }
 
     const params = new URLSearchParams(location.search)
     const qChannel = params.get('channel')?.trim()

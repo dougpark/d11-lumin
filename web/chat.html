@@ -90,12 +90,6 @@
                     class="w-full bg-[#F3F4F6] focus:bg-white border border-transparent focus:border-g-blue rounded-full pl-9 pr-4 py-1.5 text-sm text-g-black focus:outline-none transition-colors">
             </div>
 
-            <!-- Admin Reports button -->
-            <button id="btn-reports" type="button"
-                class="hidden flex-shrink-0 inline-flex items-center gap-1.5 border border-g-border hover:border-g-blue text-g-gray hover:text-g-blue text-xs font-medium px-3 py-1.5 rounded-full transition-colors">
-                Reports
-            </button>
-
             <!-- Suite menu -->
             <div class="relative flex-shrink-0">
                 <button id="btn-suite-menu" type="button"
@@ -219,26 +213,6 @@
     <!-- Voter Tooltip Popover -->
     <div id="voter-popover"
         class="hidden fixed z-50 bg-g-black text-white text-xs rounded-[10px] px-3 py-2 shadow-lg max-w-xs pointer-events-none">
-    </div>
-
-    <!-- Admin Reports Modal -->
-    <div id="modal-reports" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-        <div class="bg-white border border-g-border rounded-[20px] w-full max-w-xl p-6 shadow-xl flex flex-col max-h-[80dvh]">
-            <div class="flex items-center justify-between mb-3">
-                <div>
-                    <h3 class="text-base font-semibold text-g-black">Reported Messages</h3>
-                    <p class="text-xs text-g-gray">Hide or unhide messages flagged by members.</p>
-                </div>
-                <button id="btn-close-reports" type="button"
-                    class="p-1.5 rounded-full text-g-gray hover:bg-gray-100" aria-label="Close reports">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
-            </div>
-            <div id="reports-list" class="flex-1 overflow-y-auto space-y-2.5 min-h-[140px]"></div>
-        </div>
     </div>
 
 </body>

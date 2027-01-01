@@ -9,8 +9,6 @@ import {
     getMessageById,
     listChannels,
     listMessages,
-    listReportedMessages,
-    reportMessage,
     setMessageHidden,
     voteMessage,
     createAiMessage,
@@ -186,24 +184,6 @@ chat.post('/messages/:id/vote', async (c) => {
     if (!updated) return c.json({ error: 'Message not found' }, 404)
 
     return c.json({ data: updated })
-})
-
-chat.post('/messages/:id/report', async (c) => {
-    const id = parseInt(c.req.param('id') ?? '', 10)
-    if (!Number.isInteger(id) || id < 1) return c.json({ error: 'Invalid message id' }, 400)
-
-    const ok = await reportMessage(c.env.DB, id)
-    if (!ok) return c.json({ error: 'Message not found' }, 404)
-
-    return c.json({ ok: true, id })
-})
-
-chat.get('/reports', async (c) => {
-    const deny = requireAdmin(c)
-    if (deny) return deny
-
-    const rows = await listReportedMessages(c.env.DB)
-    return c.json({ data: rows })
 })
 
 chat.patch('/messages/:id/moderate', async (c) => {
