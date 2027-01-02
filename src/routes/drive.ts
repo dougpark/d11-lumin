@@ -24,6 +24,7 @@ import {
     getTokenSecret,
     verifyDriveDownloadToken,
 } from '../utils/attachmentTokens.ts'
+import { purgeCache } from '../utils/cdn.ts'
 
 const drive = new Hono<{ Bindings: Env; Variables: Variables }>()
 
@@ -384,7 +385,47 @@ drive.delete('/items/:id', async (c) => {
     const deleted = await softDeleteDriveItem(c.env.DB, user.id, id)
     if (!deleted) return c.json({ error: 'Item not found' }, 404)
 
-    return c.json({ data: { drive_item_id: id } })
+    const R2_BATCH = 500
+    if (c.env.ATTACHMENTS && deleted.r2_keys.length > 0) {
+        for (let i = 0; i < deleted.r2_keys.length; i += R2_BATCH) {
+            const batch = deleted.r2_keys.slice(i, i + R2_BATCH)
+            try {
+                await c.env.ATTACHMENTS.delete(batch)
+            } catch (cleanupErr) {
+                console.error('drive delete cleanup failed — orphaned R2 objects', {
+                    keysCount: batch.length,
+                    userId: user.id,
+                    driveItemId: id,
+                    error: (cleanupErr as Error).message,
+                })
+            }
+        }
+    }
+
+    if (c.env.CDN_BUCKET && deleted.cdn_keys.length > 0) {
+        for (let i = 0; i < deleted.cdn_keys.length; i += R2_BATCH) {
+            const batch = deleted.cdn_keys.slice(i, i + R2_BATCH)
+            try {
+                await c.env.CDN_BUCKET.delete(batch)
+                c.executionCtx.waitUntil(purgeCache(c.env, batch))
+            } catch (cleanupErr) {
+                console.error('drive delete CDN cleanup failed — orphaned CDN objects', {
+                    keysCount: batch.length,
+                    userId: user.id,
+                    driveItemId: id,
+                    error: (cleanupErr as Error).message,
+                })
+            }
+        }
+    }
+
+    return c.json({
+        data: {
+            drive_item_id: id,
+            deleted_items_count: deleted.deleted_items_count,
+            deleted_r2_count: deleted.r2_keys.length,
+        },
+    })
 })
 
 drive.get('/search', async (c) => {

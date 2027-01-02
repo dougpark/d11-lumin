@@ -400,18 +400,125 @@ export async function patchDriveItem(
     return updated ?? null
 }
 
-export async function softDeleteDriveItem(db: D1Database, userId: number, driveItemId: number): Promise<boolean> {
-    const result = await db
+export interface DriveSoftDeleteResult {
+    deleted_items_count: number
+    r2_keys: string[]
+    cdn_keys: string[]
+}
+
+export async function softDeleteDriveItem(
+    db: D1Database,
+    userId: number,
+    driveItemId: number,
+): Promise<DriveSoftDeleteResult | null> {
+    const subtree = await db
         .prepare(
-            `UPDATE drive_items
-             SET deleted_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
-                 updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-             WHERE drive_item_id = ? AND user_id = ? AND deleted_at IS NULL`,
+            `WITH RECURSIVE subtree(drive_item_id) AS (
+                SELECT drive_item_id
+                FROM drive_items
+                WHERE drive_item_id = ? AND user_id = ? AND deleted_at IS NULL
+                UNION ALL
+                SELECT di.drive_item_id
+                FROM drive_items di
+                JOIN subtree s ON di.parent_id = s.drive_item_id
+                WHERE di.user_id = ? AND di.deleted_at IS NULL
+            )
+            SELECT s.drive_item_id, dl.attachment_id
+            FROM subtree s
+            LEFT JOIN drive_list dl ON dl.drive_item_id = s.drive_item_id`,
         )
-        .bind(driveItemId, userId)
+        .bind(driveItemId, userId, userId)
+        .all<{ drive_item_id: number; attachment_id: number | null }>()
+
+    const rows = subtree.results ?? []
+    if (rows.length === 0) return null
+
+    await db
+        .prepare(
+            `WITH RECURSIVE subtree(drive_item_id) AS (
+                SELECT drive_item_id
+                FROM drive_items
+                WHERE drive_item_id = ? AND user_id = ? AND deleted_at IS NULL
+                UNION ALL
+                SELECT di.drive_item_id
+                FROM drive_items di
+                JOIN subtree s ON di.parent_id = s.drive_item_id
+                WHERE di.user_id = ? AND di.deleted_at IS NULL
+            )
+            UPDATE drive_items
+            SET deleted_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+                updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+            WHERE user_id = ?
+              AND deleted_at IS NULL
+              AND drive_item_id IN (SELECT drive_item_id FROM subtree)`,
+        )
+        .bind(driveItemId, userId, userId, userId)
         .run()
 
-    return result.meta.changes > 0
+    const candidateAttachmentIds = [
+        ...new Set(rows.map((r) => r.attachment_id).filter((id): id is number => typeof id === 'number')),
+    ]
+
+    const r2Keys: string[] = []
+    const cdnKeys: string[] = []
+    const CHUNK_SIZE = 50
+
+    for (let i = 0; i < candidateAttachmentIds.length; i += CHUNK_SIZE) {
+        const chunk = candidateAttachmentIds.slice(i, i + CHUNK_SIZE)
+        const placeholders = chunk.map(() => '?').join(', ')
+
+        // Only delete attachments no longer referenced by any Note or any remaining active Drive item
+        const unreferenced = await db
+            .prepare(
+                `SELECT a.attachment_id, a.url, a.cdn_key
+                 FROM attachments a
+                 WHERE a.owner_user_id = ?
+                   AND a.deleted_at IS NULL
+                   AND a.attachment_id IN (${placeholders})
+                   AND NOT EXISTS (
+                       SELECT 1 FROM attachment_list al WHERE al.attachment_id = a.attachment_id
+                   )
+                   AND NOT EXISTS (
+                       SELECT 1
+                       FROM drive_list dl
+                       JOIN drive_items di ON di.drive_item_id = dl.drive_item_id
+                       WHERE dl.attachment_id = a.attachment_id
+                         AND di.deleted_at IS NULL
+                   )`,
+            )
+            .bind(userId, ...chunk)
+            .all<{ attachment_id: number; url: string; cdn_key: string | null }>()
+
+        const toDelete = unreferenced.results ?? []
+        if (toDelete.length === 0) continue
+
+        const deleteIds = toDelete.map((a) => a.attachment_id)
+        const deletePlaceholders = deleteIds.map(() => '?').join(', ')
+
+        await db
+            .prepare(
+                `UPDATE attachments
+                 SET deleted_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+                     cdn_key = NULL,
+                     cdn_url = NULL
+                 WHERE owner_user_id = ?
+                   AND deleted_at IS NULL
+                   AND attachment_id IN (${deletePlaceholders})`,
+            )
+            .bind(userId, ...deleteIds)
+            .run()
+
+        for (const a of toDelete) {
+            if (a.url) r2Keys.push(a.url)
+            if (a.cdn_key) cdnKeys.push(a.cdn_key)
+        }
+    }
+
+    return {
+        deleted_items_count: rows.length,
+        r2_keys: r2Keys,
+        cdn_keys: cdnKeys,
+    }
 }
 
 export async function searchDriveItems(db: D1Database, userId: number, q: string): Promise<DriveItemWithAttachment[]> {

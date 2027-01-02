@@ -774,7 +774,10 @@ async function viewItem(item: DriveItem): Promise<void> {
 
 async function deleteItem(item: DriveItem): Promise<void> {
     if (!item.drive_item_id) return
-    if (!confirm(`Delete "${item.display_name}"?`)) return
+    const prompt = item.kind === 'folder'
+        ? `Delete folder "${item.display_name}" and all subfolders and files inside it? (Files still attached to Notes will be preserved in Notes.)`
+        : `Delete "${item.display_name}"?`
+    if (!confirm(prompt)) return
     const res = await api('DELETE', `/api/drive/items/${item.drive_item_id}`)
     if (!res.ok) { alert(await apiError(res)); return }
     if (isSameItem(state.selectedItem, item)) {
