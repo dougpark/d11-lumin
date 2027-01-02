@@ -43,6 +43,7 @@ type DriveAttachmentInfo = {
     note_ref_count: number
     drive_item_id: number | null
     drive_display_name: string | null
+    drive_path?: string | null
     notes: DriveInfoNoteRef[]
 }
 
@@ -409,6 +410,7 @@ function renderInspector(): void {
             <label class="block text-[11px] font-semibold uppercase tracking-wider text-g-gray mb-1">Filename</label>
             <input id="insp-filename" type="text" value="${escHtml(info.filename)}"
                 class="w-full border border-g-border rounded-[10px] px-3 py-2 text-sm text-g-black focus:outline-none focus:border-g-blue">
+            ${info.drive_path ? `<p class="mt-1.5 text-[11px] text-g-gray truncate" title="${escHtml(info.drive_path)}">📁 ${escHtml(info.drive_path)}</p>` : ''}
         </div>
 
         <!-- Meta -->

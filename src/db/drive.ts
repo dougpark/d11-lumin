@@ -70,6 +70,7 @@ export type DriveAttachmentInfo = {
     note_ref_count: number
     drive_item_id: number | null
     drive_display_name: string | null
+    drive_path: string | null
     notes: DriveAttachmentNoteRef[]
 }
 
@@ -693,6 +694,36 @@ async function listAttachmentNoteRefs(
     return rows.results
 }
 
+async function getDriveItemFolderPath(
+    db: D1Database,
+    userId: number,
+    driveItemId: number | null,
+): Promise<string | null> {
+    if (!driveItemId) return null
+    const rows = await db
+        .prepare(
+            `WITH RECURSIVE ancestors(drive_item_id, parent_id, display_name, depth) AS (
+                SELECT drive_item_id, parent_id, display_name, 0
+                FROM drive_items
+                WHERE drive_item_id = ? AND user_id = ? AND deleted_at IS NULL
+                UNION ALL
+                SELECT p.drive_item_id, p.parent_id, p.display_name, a.depth + 1
+                FROM drive_items p
+                JOIN ancestors a ON p.drive_item_id = a.parent_id
+                WHERE p.user_id = ? AND p.deleted_at IS NULL AND a.depth < 32
+            )
+            SELECT display_name
+            FROM ancestors
+            WHERE depth > 0
+            ORDER BY depth DESC`,
+        )
+        .bind(driveItemId, userId, userId)
+        .all<{ display_name: string }>()
+
+    const folders = (rows.results ?? []).map((r) => r.display_name)
+    return folders.length > 0 ? `My Drive / ${folders.join(' / ')}` : 'My Drive'
+}
+
 export async function getDriveAttachmentInfoByDriveItemId(
     db: D1Database,
     userId: number,
@@ -733,11 +764,14 @@ export async function getDriveAttachmentInfoByDriveItemId(
              LIMIT 1`,
         )
         .bind(driveItemId, userId)
-        .first<Omit<DriveAttachmentInfo, 'notes'>>()
+        .first<Omit<DriveAttachmentInfo, 'notes' | 'drive_path'>>()
 
     if (!row) return null
-    const notes = await listAttachmentNoteRefs(db, userId, row.attachment_id)
-    return { ...row, notes }
+    const [notes, drivePath] = await Promise.all([
+        listAttachmentNoteRefs(db, userId, row.attachment_id),
+        getDriveItemFolderPath(db, userId, row.drive_item_id),
+    ])
+    return { ...row, drive_path: drivePath, notes }
 }
 
 export async function getDriveAttachmentInfoByAttachmentId(
@@ -780,11 +814,14 @@ export async function getDriveAttachmentInfoByAttachmentId(
              LIMIT 1`,
         )
         .bind(attachmentId, userId)
-        .first<Omit<DriveAttachmentInfo, 'notes'>>()
+        .first<Omit<DriveAttachmentInfo, 'notes' | 'drive_path'>>()
 
     if (!row) return null
-    const notes = await listAttachmentNoteRefs(db, userId, row.attachment_id)
-    return { ...row, notes }
+    const [notes, drivePath] = await Promise.all([
+        listAttachmentNoteRefs(db, userId, row.attachment_id),
+        getDriveItemFolderPath(db, userId, row.drive_item_id),
+    ])
+    return { ...row, drive_path: drivePath, notes }
 }
 
 async function updateDriveAttachmentInspectorByAttachmentIdInternal(
