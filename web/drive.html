@@ -41,10 +41,10 @@
     </style>
 </head>
 
-<body class="bg-[#F0F2F5] font-sans text-g-black antialiased min-h-dvh flex flex-col">
+<body class="bg-[#F0F2F5] font-sans text-g-black antialiased min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col">
 
     <!-- Unified Sticky Lumin Header -->
-    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-g-border">
+    <header class="flex-shrink-0 sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-g-border">
         <div class="max-w-7xl mx-auto h-16 px-3 sm:px-6 flex items-center gap-2 sm:gap-3">
             <a href="/start" class="flex-shrink-0">
                 <img src="/lumin_navbar_650.jpeg" alt="Lumin" class="h-8 w-auto">
@@ -109,10 +109,10 @@
     </div>
 
     <!-- Main Workspace -->
-    <div id="workspace" class="hidden flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4">
+    <div id="workspace" class="hidden flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4 lg:min-h-0 lg:overflow-hidden">
 
         <!-- Mode Switcher + Breadcrumbs + Mobile Sort -->
-        <div class="bg-white border border-g-border rounded-[16px] px-3.5 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex-shrink-0 bg-white border border-g-border rounded-[16px] px-3.5 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2 sm:gap-3 flex-wrap min-w-0">
                 <!-- Mode pills -->
                 <div class="inline-flex rounded-full bg-[#F3F4F6] p-0.5 text-xs flex-shrink-0">
@@ -152,15 +152,15 @@
         </div>
 
         <!-- Upload Progress Queue -->
-        <div id="upload-queue" class="hidden bg-white border border-g-border rounded-[16px] p-4 space-y-2.5"></div>
+        <div id="upload-queue" class="hidden flex-shrink-0 bg-white border border-g-border rounded-[16px] p-4 space-y-2.5"></div>
 
         <!-- Content Grid: File List + Desktop Inspector -->
-        <div id="drop-zone" class="flex-1 flex items-start gap-4 min-w-0">
+        <div id="drop-zone" class="flex-1 flex items-start lg:items-stretch gap-4 min-w-0 lg:min-h-0">
 
             <!-- Files Card -->
-            <section class="flex-1 min-w-0 bg-white border border-g-border rounded-[16px] overflow-hidden shadow-xs">
+            <section class="flex-1 min-w-0 bg-white border border-g-border rounded-[16px] overflow-hidden shadow-xs flex flex-col lg:h-full lg:min-h-0">
                 <!-- Desktop Table Header (hidden on mobile!) -->
-                <div class="hidden md:grid md:grid-cols-[minmax(0,1fr)_96px_136px_112px] gap-3 px-5 py-2.5 bg-[#FAFAFA] border-b border-g-border text-[11px] font-semibold uppercase tracking-wider text-g-gray">
+                <div class="flex-shrink-0 hidden md:grid md:grid-cols-[minmax(0,1fr)_96px_136px_112px] gap-3 px-5 py-2.5 bg-[#FAFAFA] border-b border-g-border text-[11px] font-semibold uppercase tracking-wider text-g-gray">
                     <button type="button" data-sort-col="name"
                         class="flex items-center gap-1 text-left hover:text-g-blue transition-colors">
                         <span>Name</span><span data-sort-indicator="name" class="text-[10px]"></span>
@@ -177,13 +177,13 @@
                 </div>
 
                 <!-- File Rows (Mobile cards on < md, clean table rows on md+) -->
-                <div id="items-list" class="divide-y divide-g-border/70"></div>
+                <div id="items-list" class="divide-y divide-g-border/70 lg:flex-1 lg:min-h-0 lg:overflow-y-auto"></div>
             </section>
 
             <!-- Desktop Inspector Sidebar / Mobile Full-Screen Sheet -->
             <aside id="inspector-panel"
-                class="hidden fixed inset-0 z-50 lg:static lg:z-auto lg:w-88 xl:w-96 flex-shrink-0 bg-white lg:border lg:border-g-border lg:rounded-[16px] lg:shadow-xs flex flex-col max-h-dvh lg:max-h-[calc(100dvh-11rem)] overflow-hidden">
-                <div class="flex items-center justify-between px-5 py-3.5 border-b border-g-border bg-[#FAFAFA]">
+                class="hidden fixed inset-0 z-50 lg:static lg:z-auto lg:w-88 xl:w-96 flex-shrink-0 bg-white lg:border lg:border-g-border lg:rounded-[16px] lg:shadow-xs flex flex-col max-h-dvh lg:h-full lg:max-h-full overflow-hidden">
+                <div class="flex-shrink-0 flex items-center justify-between px-5 py-3.5 border-b border-g-border bg-[#FAFAFA]">
                     <div class="min-w-0">
                         <p class="text-[11px] font-semibold uppercase tracking-wider text-g-gray">File Details</p>
                         <p id="inspector-status" class="text-xs text-g-blue hidden"></p>
