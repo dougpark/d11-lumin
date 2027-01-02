@@ -450,7 +450,7 @@ function renderInspector(): void {
         ${info.ai_summary || aiTags.length ? `
             <div class="border-t border-g-border pt-3 space-y-2">
                 <p class="text-[11px] font-semibold uppercase tracking-wider text-purple-700">✦ AI Insights</p>
-                ${info.ai_summary ? `<p class="text-xs text-g-gray leading-relaxed">${escHtml(info.ai_summary)}</p>` : ''}
+                ${info.ai_summary ? `<p class="text-xs text-g-gray leading-relaxed whitespace-pre-line">${escHtml(info.ai_summary)}</p>` : ''}
                 ${aiTags.length ? `<div class="flex flex-wrap gap-1">${aiTags.map((t) => `<span class="text-[11px] px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-100">#${escHtml(t)}</span>`).join('')}</div>` : ''}
             </div>` : ''}
 
