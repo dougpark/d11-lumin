@@ -230,7 +230,8 @@ function renderModeAndCrumbs(): void {
 
     const nav = el<HTMLElement>('#breadcrumbs')
     if (state.searchQuery) {
-        nav.innerHTML = `<span class="font-medium text-g-black">Search: “${escHtml(state.searchQuery)}”</span>`
+        const scopeLabel = isDrive ? 'My Drive' : 'Attachments'
+        nav.innerHTML = `<span class="font-medium text-g-black">Search in ${scopeLabel}: “${escHtml(state.searchQuery)}”</span>`
         return
     }
     if (!isDrive) {
@@ -470,7 +471,7 @@ function renderInspector(): void {
 
 async function loadItems(): Promise<void> {
     if (state.searchQuery) {
-        const res = await api('GET', `/api/drive/search?q=${encodeURIComponent(state.searchQuery)}`)
+        const res = await api('GET', `/api/drive/search?q=${encodeURIComponent(state.searchQuery)}&scope=${encodeURIComponent(state.mode)}`)
         if (!res.ok) throw new Error(await apiError(res))
         const { data } = (await res.json()) as { data: DriveItem[] }
         state.items = data || []
@@ -927,19 +928,15 @@ function findItemByKey(key: string): DriveItem | undefined {
 }
 
 function bindEvents(): void {
-    // Mode switcher
+    // Mode switcher (preserves active search query so you can toggle between My Drive & Attachments)
     el('#btn-mode-drive').addEventListener('click', () => {
-        if (state.mode === 'drive' && !state.searchQuery) return
+        if (state.mode === 'drive') return
         state.mode = 'drive'
-        state.searchQuery = ''
-        el<HTMLInputElement>('#drive-search').value = ''
         void loadItems()
     })
     el('#btn-mode-attachments').addEventListener('click', () => {
-        if (state.mode === 'attachments' && !state.searchQuery) return
+        if (state.mode === 'attachments') return
         state.mode = 'attachments'
-        state.searchQuery = ''
-        el<HTMLInputElement>('#drive-search').value = ''
         void loadItems()
     })
 

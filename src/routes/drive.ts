@@ -13,6 +13,7 @@ import {
     listAttachmentShelf,
     listDriveChildren,
     patchDriveItem,
+    searchAttachmentShelf,
     searchDriveItems,
     softDeleteDriveItem,
     updateDriveAttachmentInspectorByAttachmentId,
@@ -432,6 +433,30 @@ drive.get('/search', async (c) => {
     const user = c.get('user')
     const q = (c.req.query('q') || '').trim()
     if (!q) return c.json({ data: [] })
+
+    const scope = (c.req.query('scope') || 'drive').trim().toLowerCase()
+    if (scope === 'attachments') {
+        const items = await searchAttachmentShelf(c.env.DB, user.id, q)
+        return c.json({
+            data: items.map((item) => ({
+                source: 'attachment',
+                attachment_id: item.attachment_id,
+                drive_item_id: item.linked_drive_item_id,
+                kind: 'file',
+                display_name: item.filename,
+                content_type: item.content_type,
+                size: item.size,
+                created_at: item.created_at,
+                attachment_slug: item.attachment_slug,
+                tag_list: parseJsonArrayField(item.tag_list),
+                summary: item.summary,
+                ai_tags: parseJsonArrayField(item.ai_tags),
+                ai_summary: item.ai_summary,
+                note_ref_count: item.note_ref_count,
+                is_attached_to_note: item.note_ref_count > 0 ? 1 : 0,
+            })),
+        })
+    }
 
     const results = await searchDriveItems(c.env.DB, user.id, q)
     return c.json({ data: results })

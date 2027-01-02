@@ -556,6 +556,41 @@ export async function searchDriveItems(db: D1Database, userId: number, q: string
     return result.results
 }
 
+export async function searchAttachmentShelf(
+    db: D1Database,
+    userId: number,
+    q: string,
+): Promise<DriveAttachmentShelfItem[]> {
+    const like = `%${q.toLowerCase()}%`
+    const result = await db
+        .prepare(
+            `SELECT a.*, dl.drive_item_id AS linked_drive_item_id,
+                    COALESCE(ar.note_ref_count, 0) AS note_ref_count
+             FROM attachments a
+             LEFT JOIN drive_list dl ON dl.attachment_id = a.attachment_id
+             LEFT JOIN (
+                 SELECT attachment_id, COUNT(*) AS note_ref_count
+                 FROM attachment_list
+                 GROUP BY attachment_id
+             ) ar ON ar.attachment_id = a.attachment_id
+             WHERE a.owner_user_id = ?
+               AND a.deleted_at IS NULL
+               AND (
+                   LOWER(COALESCE(a.filename, '')) LIKE ?
+                   OR LOWER(COALESCE(a.tag_list, '')) LIKE ?
+                   OR LOWER(COALESCE(a.summary, '')) LIKE ?
+                   OR LOWER(COALESCE(a.ai_tags, '')) LIKE ?
+                   OR LOWER(COALESCE(a.ai_summary, '')) LIKE ?
+               )
+             ORDER BY a.created_at DESC
+             LIMIT 120`,
+        )
+        .bind(userId, like, like, like, like, like)
+        .all<DriveAttachmentShelfItem>()
+
+    return result.results
+}
+
 export async function listDriveAttachPickerItems(
     db: D1Database,
     userId: number,
