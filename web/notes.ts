@@ -271,6 +271,16 @@ async function loadNotes(selectNoteId?: number | null): Promise<void> {
     renderNotesList()
 
     const targetId = selectNoteId !== undefined ? selectNoteId : state.activeNoteId
+    if (targetId && selectNoteId !== undefined && !state.notes.some((n) => n.note_id === targetId)) {
+        const singleRes = await api('GET', `/api/notes/${targetId}`)
+        if (singleRes.ok) {
+            const singleJson = (await singleRes.json()) as { data?: NoteItem }
+            if (singleJson.data) {
+                state.notes.unshift(singleJson.data)
+                renderNotesList()
+            }
+        }
+    }
     if (targetId && state.notes.some((n) => n.note_id === targetId)) {
         await openNote(targetId, { pushMobile: false })
     } else if (state.notes.length > 0 && window.innerWidth >= 768) {
